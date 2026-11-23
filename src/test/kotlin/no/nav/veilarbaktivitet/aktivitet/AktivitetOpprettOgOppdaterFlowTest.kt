@@ -1,6 +1,7 @@
 package no.nav.veilarbaktivitet.aktivitet
 
 import no.nav.common.client.aktoroppslag.AktorOppslagClient
+import no.nav.common.types.identer.AktorId
 import no.nav.common.types.identer.EnhetId
 import no.nav.common.types.identer.Fnr
 import no.nav.common.types.identer.NavIdent
@@ -188,7 +189,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
 
             controller.opprettNyAktivitetPaOppfolgingsPeriode(dto, false)
 
-            val captor = argumentCaptor<Person.AktorId>()
+            val captor = argumentCaptor< Person.AktorId>()
             verify(oversiktenService).lagreOppdaterSisteMøteMelding(captor.capture())
             assertThat(captor.lastValue.get()).isEqualTo(KJENT_AKTOR_ID.get())
         }
