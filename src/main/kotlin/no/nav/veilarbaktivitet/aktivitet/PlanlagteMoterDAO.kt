@@ -27,7 +27,6 @@ open class PlanlagteMoterDAO(
         val sql = """
             SELECT A.AKTIVITET_ID, A.FRA_DATO, A.KONTORSPERRE_ENHET_ID FROM AKTIVITET A
             WHERE A.AKTOR_ID = :aktorId AND A.GJELDENDE = 1 AND A.AKTIVITET_TYPE_KODE = 'MOTE'
-            AND A.FRA_DATO > :tidspunkt
             AND A.HISTORISK_DATO IS NULL
             AND A.LIVSLOPSTATUS_KODE NOT IN (:avsluttedeStatuser)
             ORDER BY A.FRA_DATO, A.AKTIVITET_ID
