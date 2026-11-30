@@ -5,9 +5,6 @@ import no.nav.veilarbaktivitet.oversikten.OversiktenService
 import no.nav.veilarbaktivitet.person.Person.AktorId
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
-import org.mockito.kotlin.doThrow
-import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -24,64 +21,82 @@ class PlanlagteMoterBehandlingServiceTest {
 
     @Test
     fun `cron oppdaterer ikke pågående møter med samme versjon`() {
-        whenever(dao.hentMoterSomStarterForTilBehandling(aktorId, tidspunkt))
-            .thenReturn(listOf(møte(1, 2, 2)))
+        val møter = listOf(møte(1, 2, 2))
+        whenever(dao.lasOgValiderGjeldendeMoter(aktorId, møter)).thenReturn(møter)
 
-        val publisert = service.behandleMoterSomStarterFor(aktorId, tidspunkt)
+        val publisert = service.behandleMoterForAktor(aktorId, møter, tidspunkt)
 
         assertThat(publisert).isFalse()
-        verify(dao).hentMoterSomStarterForTilBehandling(aktorId, tidspunkt)
+        verify(dao).lasOgValiderGjeldendeMoter(aktorId, møter)
         verifyNoMoreInteractions(dao)
         verifyNoInteractions(oversiktenService)
     }
 
     @Test
-    fun `cron publiserer en melding og lagrer nye versjoner bare for endrede pågående møter`() {
-        whenever(dao.hentMoterSomStarterForTilBehandling(aktorId, tidspunkt))
-            .thenReturn(listOf(møte(1, 3, 2), møte(2, 4, 1), møte(3, 5, 5)))
+    fun `cron publiserer en melding og lagrer versjon og sluttdato bare for endrede pågående møter`() {
+        val møter = listOf(møte(1, 3, 2), møte(2, 4, 1), møte(3, 5, 5))
+        whenever(dao.lasOgValiderGjeldendeMoter(aktorId, møter)).thenReturn(møter)
 
-        val publisert = service.behandleMoterSomStarterFor(aktorId, tidspunkt)
-
-        assertThat(publisert).isTrue()
-        val rekkefølge = inOrder(dao, oversiktenService)
-        rekkefølge.verify(dao).hentMoterSomStarterForTilBehandling(aktorId, tidspunkt)
-        rekkefølge.verify(oversiktenService).lagreOppdaterSisteMøteMelding(aktorId, tidspunkt)
-        rekkefølge.verify(dao).oppdaterVersjonForPlanlagtMote(1, 3)
-        rekkefølge.verify(dao).oppdaterVersjonForPlanlagtMote(2, 4)
-        verifyNoMoreInteractions(dao, oversiktenService)
-    }
-
-    @Test
-    fun `cron publiserer og fjerner ferdige møter selv om versjonene er like`() {
-        whenever(dao.hentMoterSomStarterForTilBehandling(aktorId, tidspunkt))
-            .thenReturn(listOf(
-                møte(1, 2, 2).copy(tilDato = tidspunkt.minusSeconds(1)),
-                møte(2, 3, 3).copy(status = AktivitetStatus.AVBRUTT)
-            ))
-
-        val publisert = service.behandleMoterSomStarterFor(aktorId, tidspunkt)
+        val publisert = service.behandleMoterForAktor(aktorId, møter, tidspunkt)
 
         assertThat(publisert).isTrue()
-        verify(dao).hentMoterSomStarterForTilBehandling(aktorId, tidspunkt)
+        verify(dao).lasOgValiderGjeldendeMoter(aktorId, møter)
+        verify(dao).oppdaterVersjonOgSluttdato(1, 3, tidspunkt.plusSeconds(3600))
+        verify(dao).oppdaterVersjonOgSluttdato(2, 4, tidspunkt.plusSeconds(3600))
         verify(oversiktenService).lagreOppdaterSisteMøteMelding(aktorId, tidspunkt)
-        verify(dao).slettPlanlagteMoter(listOf(1L, 2L))
         verifyNoMoreInteractions(dao, oversiktenService)
     }
 
     @Test
-    fun `cron lagrer ikke ny versjon når publisering feiler`() {
-        whenever(dao.hentMoterSomStarterForTilBehandling(aktorId, tidspunkt))
-            .thenReturn(listOf(møte(1, 3, 2)))
-        doThrow(IllegalStateException("Testfeil")).whenever(oversiktenService)
-            .lagreOppdaterSisteMøteMelding(aktorId, tidspunkt)
+    fun `cron publiserer en gang for endrede og ferdige møter selv om ferdige har samme versjon`() {
+        val møter = listOf(
+            møte(1, 2, 2).copy(tilDato = tidspunkt.minusSeconds(1)),
+            møte(2, 3, 3).copy(status = AktivitetStatus.AVBRUTT),
+            møte(3, 4, 4).copy(status = AktivitetStatus.FULLFORT),
+            møte(4, 5, 5).copy(historisk = true),
+            møte(5, 6, 5)
+        )
+        whenever(dao.lasOgValiderGjeldendeMoter(aktorId, møter)).thenReturn(møter)
 
-        assertThrows<IllegalStateException> { service.behandleMoterSomStarterFor(aktorId, tidspunkt) }
+        val publisert = service.behandleMoterForAktor(aktorId, møter, tidspunkt)
 
-        verify(dao).hentMoterSomStarterForTilBehandling(aktorId, tidspunkt)
-        verifyNoMoreInteractions(dao)
+        assertThat(publisert).isTrue()
+        verify(dao).lasOgValiderGjeldendeMoter(aktorId, møter)
+        verify(dao).slettPlanlagteMoter(listOf(1L, 2L, 3L, 4L))
+        verify(dao).oppdaterVersjonOgSluttdato(5, 6, tidspunkt.plusSeconds(3600))
+        verify(oversiktenService).lagreOppdaterSisteMøteMelding(aktorId, tidspunkt)
+        verifyNoMoreInteractions(dao, oversiktenService)
     }
 
-    private fun møte(id: Long, versjon: Long, lagretVersjon: Long) = PlanlagtMoteTilBehandling(
-        id, AktivitetStatus.PLANLAGT, tidspunkt.plusSeconds(3600), false, versjon, lagretVersjon
+    @Test
+    fun `utdaterte eller fjernede kandidater fører ikke til skriving eller publisering`() {
+        val kandidater = listOf(møte(1, 3, 2))
+        whenever(dao.lasOgValiderGjeldendeMoter(aktorId, kandidater)).thenReturn(emptyList())
+
+        val publisert = service.behandleMoterForAktor(aktorId, kandidater, tidspunkt)
+
+        assertThat(publisert).isFalse()
+        verify(dao).lasOgValiderGjeldendeMoter(aktorId, kandidater)
+        verifyNoMoreInteractions(dao)
+        verifyNoInteractions(oversiktenService)
+    }
+
+    @Test
+    fun `bare fortsatt gjeldende kandidater behandles`() {
+        val kandidater = listOf(møte(1, 3, 2), møte(2, 4, 3))
+        whenever(dao.lasOgValiderGjeldendeMoter(aktorId, kandidater)).thenReturn(kandidater.takeLast(1))
+
+        val publisert = service.behandleMoterForAktor(aktorId, kandidater, tidspunkt)
+
+        assertThat(publisert).isTrue()
+        verify(dao).lasOgValiderGjeldendeMoter(aktorId, kandidater)
+        verify(dao).oppdaterVersjonOgSluttdato(2, 4, tidspunkt.plusSeconds(3600))
+        verify(oversiktenService).lagreOppdaterSisteMøteMelding(aktorId, tidspunkt)
+        verifyNoMoreInteractions(dao, oversiktenService)
+    }
+
+    private fun møte(id: Long, versjon: Long, lagretVersjon: Long) = PlanlagtMote(
+        aktorId, id, AktivitetStatus.PLANLAGT, tidspunkt.plusSeconds(3600),
+        false, versjon, lagretVersjon, tidspunkt.plusSeconds(1800)
     )
 }

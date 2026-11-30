@@ -62,7 +62,8 @@ public class AktivitetService {
     private void oppdaterMotePlanlagtStatusHvisRelevant(AktivitetData aktivitet) {
         if (aktivitet.getAktivitetType() != AktivitetTypeData.MOTE) return;
         if (erPlanlagtMote(aktivitet)) {
-            planlagteMoterDAO.lagrePlanlagtMote(aktivitet.getId(), aktivitet.getAktorId(), aktivitet.getVersjon());
+            planlagteMoterDAO.lagrePlanlagtMote(
+                    aktivitet.getId(), aktivitet.getAktorId(), aktivitet.getVersjon(), aktivitet.getTilDato().toInstant());
         } else {
             planlagteMoterDAO.slettPlanlagtMote(aktivitet.getId());
         }

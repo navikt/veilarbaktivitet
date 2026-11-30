@@ -26,6 +26,7 @@ import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.reset
+import org.mockito.kotlin.spy
 import org.mockito.kotlin.whenever
 import org.springframework.aop.framework.ProxyFactory
 import org.springframework.context.ApplicationEventPublisher
@@ -36,6 +37,7 @@ import org.springframework.transaction.interceptor.TransactionInterceptor
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 import java.util.Date
 
 class PlanlagteMoterDatabaseTest {
@@ -58,7 +60,7 @@ class PlanlagteMoterDatabaseTest {
         PlanlagteMoterBehandlingService::class.java
     )
     private val jobb = PlanlagteMoterCronJobb(planlagteMoterDAO, behandlingService)
-    private val now = Instant.now()
+    private val now = Instant.now().truncatedTo(ChronoUnit.MILLIS)
 
     @BeforeEach
     fun setup() {
@@ -99,14 +101,199 @@ class PlanlagteMoterDatabaseTest {
     }
 
     @Test
+    fun `kandidatspørring utelater uendrede møter og krever passert start for pågående versjonsendring`() {
+        opprettIndeksertMote("100", now.plusSeconds(3600))
+        val startet = opprettIndeksertMote("100", now.plusSeconds(3600))
+        val fremtidig = opprettIndeksertMote("100", now.plusSeconds(7200))
+        val tidspunkt = now.plusSeconds(60)
+        oppdaterUtenÅEndreIndeksen(startet.withTittel("Endret pågående møte"))
+        oppdaterUtenÅEndreIndeksen(fremtidig.withFraDato(Date.from(tidspunkt)))
+
+        val vedStart = planlagteMoterDAO.hentEndredeEllerGjennomforteMoterFoer(tidspunkt, 500)
+        val etterStart = planlagteMoterDAO.hentEndredeEllerGjennomforteMoterFoer(tidspunkt.plusMillis(1), 500)
+
+        assertThat(vedStart.map { it.aktivitetId }).containsExactly(startet.id)
+        assertThat(etterStart.map { it.aktivitetId }).containsExactly(startet.id, fremtidig.id)
+    }
+
+    @Test
+    fun `gjennomført møte med lik versjon velges først etter sluttdato`() {
+        val møte = opprettIndeksertMote("100", now.plusSeconds(3600))
+        val slutt = møte.tilDato.toInstant()
+
+        val vedSlutt = planlagteMoterDAO.hentEndredeEllerGjennomforteMoterFoer(slutt, 500)
+        val etterSlutt = planlagteMoterDAO.hentEndredeEllerGjennomforteMoterFoer(slutt.plusMillis(1), 500)
+
+        assertThat(vedSlutt).isEmpty()
+        assertThat(etterSlutt.map { it.aktivitetId }).containsExactly(møte.id)
+        assertThat(etterSlutt.single().versjon).isEqualTo(etterSlutt.single().lagretVersjon)
+    }
+
+    @Test
+    fun `fullførte avbrutte og historiske møter velges også før start`() {
+        val fullført = opprettIndeksertMote("100", now.plusSeconds(86400))
+        val avbrutt = opprettIndeksertMote("100", now.plusSeconds(86400))
+        val historisk = opprettIndeksertMote("100", now.plusSeconds(86400))
+        oppdaterUtenÅEndreIndeksen(fullført.withStatus(AktivitetStatus.FULLFORT))
+        oppdaterUtenÅEndreIndeksen(avbrutt.withStatus(AktivitetStatus.AVBRUTT))
+        oppdaterUtenÅEndreIndeksen(historisk.withHistoriskDato(Date.from(now)))
+
+        jobb.behandleEndredeEllerGjennomforteMoter(now)
+
+        assertThat(getIndekserteMoterFromDb()).isEmpty()
+        assertThat(meldinger().map { it.first }).containsExactly("100")
+    }
+
+    @Test
+    fun `gammel lagret sluttdato velger ikke et møte flyttet til fremtidig start`() {
+        val møte = opprettIndeksertMote("100", now.plusSeconds(3600))
+        val flyttet = oppdaterUtenÅEndreIndeksen(
+            møte.withFraDato(Date.from(now.plusSeconds(7200))).withTilDato(Date.from(now.plusSeconds(10800)))
+        )
+
+        val førNyStart = planlagteMoterDAO.hentEndredeEllerGjennomforteMoterFoer(now.plusSeconds(3601), 500)
+        jobb.behandleEndredeEllerGjennomforteMoter(now.plusSeconds(7201))
+
+        assertThat(førNyStart).isEmpty()
+        assertThat(getIndekserteMoterFromDb()).containsExactly(møte.id)
+        assertThat(hentLagretVersjon(møte.id)).isEqualTo(flyttet.versjon)
+        assertThat(hentLagretTilDato(møte.id)).isEqualTo(flyttet.tilDato.toInstant())
+        assertThat(meldinger().map { it.first }).containsExactly("100")
+    }
+
+    @Test
+    fun `flytting etter kandidatlesing beholder ny indeks selv om gammel aktivitetsversjon finnes`() {
+        val møte = opprettIndeksertMote("100", now.plusSeconds(3600))
+        val tidspunkt = now.plusSeconds(3601)
+        val kandidater = planlagteMoterDAO.hentEndredeEllerGjennomforteMoterFoer(tidspunkt, 500)
+        val flyttet = lagre(møte.withTilDato(Date.from(now.plusSeconds(86400))))
+
+        val publisert = behandlingService.behandleMoterForAktor(møte.aktorId, kandidater, tidspunkt)
+
+        assertThat(publisert).isFalse()
+        assertThat(getIndekserteMoterFromDb()).containsExactly(møte.id)
+        assertThat(hentLagretVersjon(møte.id)).isEqualTo(flyttet.versjon)
+        assertThat(hentLagretTilDato(møte.id)).isEqualTo(flyttet.tilDato.toInstant())
+        assertThat(jdbc.queryForObject(
+            "SELECT count(*) FROM aktivitet WHERE aktivitet_id = :id AND versjon = :versjon AND gjeldende = 0",
+            mapOf("id" to møte.id, "versjon" to møte.versjon), Long::class.javaObjectType
+        )).isEqualTo(1L)
+        assertThat(meldinger()).isEmpty()
+    }
+
+    @Test
+    fun `avbrudd etter kandidatlesing utsetter gammel kandidat til neste kjøring`() {
+        val møte = opprettIndeksertMote("100", now.plusSeconds(3600))
+        val tidspunkt = now.plusSeconds(3601)
+        val kandidater = planlagteMoterDAO.hentEndredeEllerGjennomforteMoterFoer(tidspunkt, 500)
+        oppdaterUtenÅEndreIndeksen(møte.withStatus(AktivitetStatus.AVBRUTT))
+
+        val publisert = behandlingService.behandleMoterForAktor(møte.aktorId, kandidater, tidspunkt)
+        val etterUtdatertKandidat = getIndekserteMoterFromDb()
+        val meldingerEtterUtdatertKandidat = meldinger()
+        jobb.behandleEndredeEllerGjennomforteMoter(tidspunkt)
+
+        assertThat(publisert).isFalse()
+        assertThat(etterUtdatertKandidat).containsExactly(møte.id)
+        assertThat(meldingerEtterUtdatertKandidat).isEmpty()
+        assertThat(getIndekserteMoterFromDb()).isEmpty()
+        assertThat(meldinger().single().second).isNull()
+    }
+
+    @Test
+    fun `avsluttet oppfølging etter kandidatlesing fører ikke til ny indeksering eller publisering`() {
+        val møte = opprettIndeksertMote("100", now.plusSeconds(3600))
+        val tidspunkt = now.plusSeconds(3601)
+        val kandidater = planlagteMoterDAO.hentEndredeEllerGjennomforteMoterFoer(tidspunkt, 500)
+        transactionTemplate.executeWithoutResult { aktivitetService.slettPlanlagteMoterForAktor(møte.aktorId) }
+
+        val publisert = behandlingService.behandleMoterForAktor(møte.aktorId, kandidater, tidspunkt)
+
+        assertThat(publisert).isFalse()
+        assertThat(getIndekserteMoterFromDb()).isEmpty()
+        assertThat(meldinger()).isEmpty()
+    }
+
+    @Test
+    fun `samme kandidat publiseres ikke igjen etter at lagret versjon er oppdatert`() {
+        val møte = opprettIndeksertMote("100", now.plusSeconds(3600))
+        val oppdatert = oppdaterUtenÅEndreIndeksen(møte.withTilDato(Date.from(now.plusSeconds(7200))))
+        val tidspunkt = now.plusSeconds(60)
+        val kandidater = planlagteMoterDAO.hentEndredeEllerGjennomforteMoterFoer(tidspunkt, 500)
+
+        val første = behandlingService.behandleMoterForAktor(møte.aktorId, kandidater, tidspunkt)
+        val andre = behandlingService.behandleMoterForAktor(møte.aktorId, kandidater, tidspunkt)
+
+        assertThat(første).isTrue()
+        assertThat(andre).isFalse()
+        assertThat(hentLagretVersjon(møte.id)).isEqualTo(oppdatert.versjon)
+        assertThat(hentLagretTilDato(møte.id)).isEqualTo(oppdatert.tilDato.toInstant())
+        assertThat(meldinger().map { it.first }).containsExactly("100")
+    }
+
+    @Test
+    fun `oppsummering inkluderer gjennomført møte referat og neste møte som ikke er kandidater`() {
+        opprettIndeksertMote("100", now.plusSeconds(3600))
+        val siste = opprettMoteUtenIndeks("100", now.plusSeconds(3900))
+        val neste = opprettIndeksertMote("100", now.plusSeconds(7200))
+        val referat = requireNotNull(transactionTemplate.execute {
+            aktivitetDAO.opprettNyAktivitet(
+                AktivitetDataTestBuilder.nySamtaleReferat()
+                    .withAktorId(AktorId("100")).withFraDato(Date.from(now))
+            )
+        })
+
+        jobb.behandleEndredeEllerGjennomforteMoter(now.plusSeconds(4000))
+
+        val melding = JsonUtils.getMapper().readTree(meldinger().single().second)
+        assertThat(melding.get("sisteGjennomforteMote").get("id").asLong()).isEqualTo(siste.id)
+        assertThat(melding.get("sisteSamtalereferat").get("id").asLong()).isEqualTo(referat.id)
+        assertThat(melding.get("nestePlanlagteMote").get("id").asLong()).isEqualTo(neste.id)
+    }
+
+    @Test
+    fun `feil ved metadataoppdatering ruller tilbake sletting og neste kjøring kan behandle begge`() {
+        val ferdig = opprettIndeksertMote("100", now.plusSeconds(3600))
+        val pågående = opprettIndeksertMote("100", now.plusSeconds(7200))
+        val oppdatert = oppdaterUtenÅEndreIndeksen(pågående.withTilDato(Date.from(now.plusSeconds(10800))))
+        val tidspunkt = now.plusSeconds(4000)
+        val kandidater = planlagteMoterDAO.hentEndredeEllerGjennomforteMoterFoer(tidspunkt, 500)
+        val feilendeDAO = spy(planlagteMoterDAO)
+        doThrow(IllegalStateException("Testfeil ved metadataoppdatering")).whenever(feilendeDAO)
+            .oppdaterVersjonOgSluttdato(pågående.id, oppdatert.versjon, oppdatert.tilDato.toInstant())
+        val service = medTransaksjoner(
+            PlanlagteMoterBehandlingService(feilendeDAO, oversiktenService),
+            PlanlagteMoterBehandlingService::class.java
+        )
+
+        assertThrows<IllegalStateException> {
+            service.behandleMoterForAktor(ferdig.aktorId, kandidater, tidspunkt)
+        }
+        val etterFeil = getIndekserteMoterFromDb()
+        val versjonEtterFeil = hentLagretVersjon(pågående.id)
+        val sluttdatoEtterFeil = hentLagretTilDato(pågående.id)
+        val meldingerEtterFeil = meldinger()
+        jobb.behandleEndredeEllerGjennomforteMoter(tidspunkt)
+
+        assertThat(etterFeil).containsExactly(ferdig.id, pågående.id)
+        assertThat(versjonEtterFeil).isEqualTo(pågående.versjon)
+        assertThat(sluttdatoEtterFeil).isEqualTo(pågående.tilDato.toInstant())
+        assertThat(meldingerEtterFeil).isEmpty()
+        assertThat(getIndekserteMoterFromDb()).containsExactly(pågående.id)
+        assertThat(hentLagretVersjon(pågående.id)).isEqualTo(oppdatert.versjon)
+        assertThat(hentLagretTilDato(pågående.id)).isEqualTo(oppdatert.tilDato.toInstant())
+        assertThat(meldinger().map { it.first }).containsExactly("100")
+    }
+
+    @Test
     fun `cron publiserer en melding for endrede pågående møter og lagrer gjeldende versjoner`() {
         val første = opprettIndeksertMote("100", now.plusSeconds(3600))
         val andre = opprettIndeksertMote("100", now.plusSeconds(3600))
         val oppdatertFørste = oppdaterUtenÅEndreIndeksen(første.withTittel("Endret første møte"))
         val oppdatertAndre = oppdaterUtenÅEndreIndeksen(andre.withTittel("Endret andre møte"))
 
-        jobb.behandleMoterSomStarterFor(now.plusSeconds(60))
-        jobb.behandleMoterSomStarterFor(now.plusSeconds(60))
+        jobb.behandleEndredeEllerGjennomforteMoter(now.plusSeconds(60))
+        jobb.behandleEndredeEllerGjennomforteMoter(now.plusSeconds(60))
 
         assertThat(meldinger().map { it.first }).containsExactly("100")
         assertThat(hentLagretVersjon(første.id)).isEqualTo(oppdatertFørste.versjon)
@@ -117,21 +304,26 @@ class PlanlagteMoterDatabaseTest {
     @Test
     fun `publiseringsfeil beholder gammel versjon for pågående møte og retry publiserer på nytt`() {
         val møte = opprettIndeksertMote("100", now.plusSeconds(3600))
-        val oppdatert = oppdaterUtenÅEndreIndeksen(møte.withTittel("Endret møte"))
+        val oppdatert = oppdaterUtenÅEndreIndeksen(møte.withTilDato(Date.from(now.plusSeconds(7200))))
+        val tidspunkt = now.plusSeconds(60)
+        val kandidater = planlagteMoterDAO.hentEndredeEllerGjennomforteMoterFoer(tidspunkt, 500)
         doAnswer { throw IllegalStateException("Testfeil etter utboks lagring") }.whenever(publisher)
             .publishEvent(any<OutboxService.OutboxMeldingLagretEvent>())
 
         assertThrows<IllegalStateException> {
-            behandlingService.behandleMoterSomStarterFor(møte.aktorId, now.plusSeconds(60))
+            behandlingService.behandleMoterForAktor(møte.aktorId, kandidater, tidspunkt)
         }
         val versjonEtterFeil = hentLagretVersjon(møte.id)
+        val sluttdatoEtterFeil = hentLagretTilDato(møte.id)
         val meldingerEtterFeil = meldinger()
         reset(publisher)
-        jobb.behandleMoterSomStarterFor(now.plusSeconds(60))
+        jobb.behandleEndredeEllerGjennomforteMoter(tidspunkt)
 
         assertThat(versjonEtterFeil).isEqualTo(møte.versjon)
+        assertThat(sluttdatoEtterFeil).isEqualTo(møte.tilDato.toInstant())
         assertThat(meldingerEtterFeil).isEmpty()
         assertThat(hentLagretVersjon(møte.id)).isEqualTo(oppdatert.versjon)
+        assertThat(hentLagretTilDato(møte.id)).isEqualTo(oppdatert.tilDato.toInstant())
         assertThat(meldinger().map { it.first }).containsExactly("100")
         assertThat(getIndekserteMoterFromDb()).containsExactly(møte.id)
     }
@@ -145,8 +337,8 @@ class PlanlagteMoterDatabaseTest {
         val fremtidig = opprettIndeksertMote("300", now.plusSeconds(10800))
         val tidspunkt = now.plusSeconds(4000)
 
-        jobb.behandleMoterSomStarterFor(tidspunkt)
-        jobb.behandleMoterSomStarterFor(tidspunkt)
+        jobb.behandleEndredeEllerGjennomforteMoter(tidspunkt)
+        jobb.behandleEndredeEllerGjennomforteMoter(tidspunkt)
 
         assertThat(getIndekserteMoterFromDb()).containsExactlyInAnyOrder(neste.id, pågående.id, fremtidig.id)
         assertThat(meldinger().map { it.first }).containsExactly("100")
@@ -157,15 +349,17 @@ class PlanlagteMoterDatabaseTest {
     }
 
     @Test
-    fun `behandling finner nye datoer ved flytting uten kopierte datoer`() {
+    fun `flytting oppdaterer lagret sluttdato og møtet behandles først ved ny slutt`() {
         val møte = opprettIndeksertMote("100", now.plusSeconds(3600))
         val flyttet = lagre(møte.withTilDato(Date.from(now.plusSeconds(86400))))
 
-        jobb.behandleMoterSomStarterFor(now.plusSeconds(3601))
+        val lagretSluttdato = hentLagretTilDato(møte.id)
+        jobb.behandleEndredeEllerGjennomforteMoter(now.plusSeconds(3601))
         val meldingerVedOpprinneligSlutt = meldinger()
-        jobb.behandleMoterSomStarterFor(now.plusSeconds(86401))
+        jobb.behandleEndredeEllerGjennomforteMoter(now.plusSeconds(86401))
 
         assertThat(meldingerVedOpprinneligSlutt).isEmpty()
+        assertThat(lagretSluttdato).isEqualTo(flyttet.tilDato.toInstant())
         assertThat(meldinger().map { it.first }).containsExactly("100")
         assertThat(getIndekserteMoterFromDb()).isEmpty()
         assertThat(aktivitetDAO.hentAktivitet(møte.id).versjon).isEqualTo(flyttet.versjon)
@@ -196,7 +390,7 @@ class PlanlagteMoterDatabaseTest {
                 avsluttet.moteData!!.withReferat("Referat")
             )
         )
-        jobb.behandleMoterSomStarterFor(now.plusSeconds(3601))
+        jobb.behandleEndredeEllerGjennomforteMoter(now.plusSeconds(3601))
 
         val melding = JsonUtils.getMapper().readTree(meldinger().single().second)
         assertThat(melding.get("sisteGjennomforteMote").get("id").asLong()).isEqualTo(møte.id)
@@ -208,7 +402,7 @@ class PlanlagteMoterDatabaseTest {
         val møte = opprettIndeksertMote("100", now.plusSeconds(86400))
 
         endreStatus(møte, AktivitetStatus.FULLFORT)
-        jobb.behandleMoterSomStarterFor(now.plusSeconds(86401))
+        jobb.behandleEndredeEllerGjennomforteMoter(now.plusSeconds(86401))
 
         val melding = JsonUtils.getMapper().readTree(meldinger().single().second)
         assertThat(melding.get("sisteGjennomforteMote").get("id").asLong()).isEqualTo(møte.id)
@@ -235,7 +429,7 @@ class PlanlagteMoterDatabaseTest {
             aktivitetDAO.oppdaterAktivitet(møte.withStatus(AktivitetStatus.AVBRUTT))
         }
 
-        jobb.behandleMoterSomStarterFor(now.plusSeconds(3601))
+        jobb.behandleEndredeEllerGjennomforteMoter(now.plusSeconds(3601))
 
         assertThat(meldinger().single().second).isNull()
         assertThat(getIndekserteMoterFromDb()).isEmpty()
@@ -248,7 +442,7 @@ class PlanlagteMoterDatabaseTest {
         transactionTemplate.executeWithoutResult {
             oversiktenService.lagreOppdaterSisteMøteMelding(møte.aktorId, now)
         }
-        jobb.behandleMoterSomStarterFor(now.plusSeconds(3601))
+        jobb.behandleEndredeEllerGjennomforteMoter(now.plusSeconds(3601))
 
         assertThat(getIndekserteMoterFromDb()).isEmpty()
         assertThat(meldinger()).hasSize(1)
@@ -263,7 +457,7 @@ class PlanlagteMoterDatabaseTest {
             aktivitetService.slettPlanlagteMoterForAktor(avsluttet.aktorId)
             oversiktenService.sendTombstoneForSiteMøteMelding(avsluttet.aktorId)
         }
-        jobb.behandleMoterSomStarterFor(now.plusSeconds(3601))
+        jobb.behandleEndredeEllerGjennomforteMoter(now.plusSeconds(3601))
 
         assertThat(meldinger().map { it.first }).containsExactly("100", "200")
         assertThat(meldinger().first().second).isNull()
@@ -281,11 +475,11 @@ class PlanlagteMoterDatabaseTest {
             null
         }.whenever(publisher).publishEvent(any<OutboxService.OutboxMeldingLagretEvent>())
 
-        jobb.behandleMoterSomStarterFor(now.plusSeconds(3601))
+        jobb.behandleEndredeEllerGjennomforteMoter(now.plusSeconds(3601))
         val etterFeil = getIndekserteMoterFromDb()
         val meldingerEtterFeil = meldinger()
         reset(publisher)
-        jobb.behandleMoterSomStarterFor(now.plusSeconds(3601))
+        jobb.behandleEndredeEllerGjennomforteMoter(now.plusSeconds(3601))
 
         assertThat(etterFeil).containsExactly(feilet.id)
         assertThat(meldingerEtterFeil.map { it.first }).containsExactly("200")
@@ -311,7 +505,7 @@ class PlanlagteMoterDatabaseTest {
         val møte = opprettMoteUtenIndeks("100", now.plusSeconds(3600))
         val feilendeDAO = mock<PlanlagteMoterDAO>()
         doThrow(IllegalStateException("Testfeil ved registrering")).whenever(feilendeDAO)
-            .lagrePlanlagtMote(eq(møte.id), eq(møte.aktorId), any())
+            .lagrePlanlagtMote(eq(møte.id), eq(møte.aktorId), any(), any())
         val service = medTransaksjoner(
             AktivitetService(aktivitetDAO, mock(), mock(), oversiktenService, feilendeDAO, mock()),
             AktivitetService::class.java
@@ -355,6 +549,11 @@ class PlanlagteMoterDatabaseTest {
         "SELECT versjon FROM planlagte_moter WHERE aktivitet_id = :id",
         mapOf("id" to aktivitetId), Long::class.javaObjectType
     ))
+
+    private fun hentLagretTilDato(aktivitetId: Long): Instant = requireNotNull(jdbc.queryForObject(
+        "SELECT til_dato FROM planlagte_moter WHERE aktivitet_id = :id",
+        mapOf("id" to aktivitetId), java.sql.Timestamp::class.java
+    )).toInstant()
 
     private fun endreStatus(møte: AktivitetData, status: AktivitetStatus) {
         aktivitetService.oppdaterStatus(

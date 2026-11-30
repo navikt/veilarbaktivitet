@@ -113,7 +113,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
 
             controller.opprettNyAktivitetPaOppfolgingsPeriode(dto, false)
 
-            verify(planlagteMoterDAO).lagrePlanlagtMote(1L, aktorId, 1L)
+            verify(planlagteMoterDAO).lagrePlanlagtMote(1L, aktorId, 1L, dto.tilDato.toInstant())
             verify(aktivitetDAO).opprettNyAktivitet(any())
             verifyNoMoreInteractions(aktivitetDAO)
         }
@@ -126,7 +126,9 @@ class AktivitetOpprettOgOppdaterFlowTest {
 
             aktivitetService.lagreOppdatertAktivitet(original)
 
-            verify(planlagteMoterDAO).lagrePlanlagtMote(lagret.id, lagret.aktorId, lagret.versjon)
+            verify(planlagteMoterDAO).lagrePlanlagtMote(
+                lagret.id, lagret.aktorId, lagret.versjon, lagret.tilDato.toInstant()
+            )
             verify(aktivitetDAO).oppdaterAktivitet(original)
             verifyNoMoreInteractions(aktivitetDAO)
         }

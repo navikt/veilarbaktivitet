@@ -18,37 +18,40 @@ class PlanlagteMoterCronJobb(
     @Scheduled(cron = "0 0 2 * * *", zone = "Europe/Oslo")
     @SchedulerLock(name = "planlagte_moter", lockAtLeastFor = "PT2H", lockAtMostFor = "PT4H")
     fun behandlePlanlagteMoter() {
-        behandleMoterSomStarterFor(Instant.now())
+        behandleEndredeEllerGjennomforteMoter(Instant.now())
     }
 
-    fun behandleMoterSomStarterFor(tidspunkt: Instant) {
-        val resultater = hentAktorerMedMoterSomStarterFor(tidspunkt)
-            .toList()
-            .map { behandleMoterForAktor(it, tidspunkt) }
+    fun behandleEndredeEllerGjennomforteMoter(tidspunkt: Instant) {
+        val resultater = hentEndredeEllerGjennomforteMoter(tidspunkt)
+            .groupBy { it.aktorId }
+            .map { (aktorId, møter) -> behandleMoterForAktor(aktorId, møter, tidspunkt) }
         log.info(
-            "Planlagte møter: oppdaterte {} aktorer, {} uten ferdige møter, {} feil",
+            "Planlagte møter: oppdaterte {} aktorer, {} uten endringer, {} feil",
             resultater.count { it == BehandlingsResultat.OPPDATERT },
-            resultater.count { it == BehandlingsResultat.IKKE_FERDIG },
+            resultater.count { it == BehandlingsResultat.UENDRET },
             resultater.count { it == BehandlingsResultat.FEILET }
         )
     }
 
-    private fun hentAktorerMedMoterSomStarterFor(tidspunkt: Instant): Sequence<AktorId> =
+    private fun hentEndredeEllerGjennomforteMoter(tidspunkt: Instant): List<PlanlagtMote> =
         generateSequence(0) { it + pageSize }
-            .map { offset -> dao.hentAktorerMedMoterSomStarterFoer(tidspunkt, pageSize, offset) }
+            .map { offset -> dao.hentEndredeEllerGjennomforteMoterFoer(tidspunkt, pageSize, offset) }
             .takeWhile { it.isNotEmpty() }
             .flatMap { it.asSequence() }
+            .toList()
 
-    private fun behandleMoterForAktor(aktorId: AktorId, tidspunkt: Instant): BehandlingsResultat =
+    private fun behandleMoterForAktor(
+        aktorId: AktorId, møter: List<PlanlagtMote>, tidspunkt: Instant
+    ): BehandlingsResultat =
         try {
             when {
-                behandlingService.behandleMoterSomStarterFor(aktorId, tidspunkt) -> BehandlingsResultat.OPPDATERT
-                else -> BehandlingsResultat.IKKE_FERDIG
+                behandlingService.behandleMoterForAktor(aktorId, møter, tidspunkt) -> BehandlingsResultat.OPPDATERT
+                else -> BehandlingsResultat.UENDRET
             }
         } catch (e: Exception) {
             log.error("Kunne ikke behandle planlagte møter for en aktor; beholdes for nytt forsøk", e)
             BehandlingsResultat.FEILET
         }
 
-    private enum class BehandlingsResultat { OPPDATERT, IKKE_FERDIG, FEILET }
+    private enum class BehandlingsResultat { OPPDATERT, UENDRET, FEILET }
 }
