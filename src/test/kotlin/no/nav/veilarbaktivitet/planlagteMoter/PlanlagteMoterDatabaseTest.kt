@@ -50,7 +50,7 @@ class PlanlagteMoterDatabaseTest {
         OutboxService(OutboxDao(jdbc), publisher, mock()), "siste-aktivitet-test"
     )
     private val aktivitetService = medTransaksjoner(
-        AktivitetService(aktivitetDAO, mock(), mock(), oversiktenService, planlagteMoterDAO),
+        AktivitetService(aktivitetDAO, mock(), mock(), oversiktenService, planlagteMoterDAO, mock()),
         AktivitetService::class.java
     )
     private val behandlingService = medTransaksjoner(
@@ -313,7 +313,7 @@ class PlanlagteMoterDatabaseTest {
         doThrow(IllegalStateException("Testfeil ved registrering")).whenever(feilendeDAO)
             .lagrePlanlagtMote(eq(møte.id), eq(møte.aktorId), any())
         val service = medTransaksjoner(
-            AktivitetService(aktivitetDAO, mock(), mock(), oversiktenService, feilendeDAO),
+            AktivitetService(aktivitetDAO, mock(), mock(), oversiktenService, feilendeDAO, mock()),
             AktivitetService::class.java
         )
 

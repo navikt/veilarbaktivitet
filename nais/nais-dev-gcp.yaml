@@ -92,6 +92,9 @@ spec:
         - application: veilarbarena
           cluster: dev-fss
           namespace: pto
+        - application: veilarbvisittkortfs
+          namespace: dab
+          cluster: dev-gcp
         - application: poao-admin
           namespace: poao
           permissions:

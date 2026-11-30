@@ -16,7 +16,7 @@ data class PlanlagtMoteTilBehandling(
     val lagretVersjon: Long
 )
 
-@Repository
+@Repository("planlagteMoterTilBehandlingDAO")
 class PlanlagteMoterDAO(private val jdbc: NamedParameterJdbcTemplate) {
     fun lagrePlanlagtMote(aktivitetId: Long, aktorId: AktorId, versjon: Long) {
         jdbc.update(

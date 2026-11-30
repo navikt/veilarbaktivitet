@@ -1,6 +1,7 @@
 package no.nav.veilarbaktivitet.aktivitet
 
 import no.nav.common.client.aktoroppslag.AktorOppslagClient
+import no.nav.common.types.identer.AktorId
 import no.nav.common.types.identer.EnhetId
 import no.nav.common.types.identer.Fnr
 import no.nav.common.types.identer.NavIdent
@@ -53,6 +54,7 @@ import java.util.*
 class AktivitetOpprettOgOppdaterFlowTest {
 
     @Mock lateinit var aktivitetDAO: AktivitetDAO
+    @Mock lateinit var planlagteMoterOppslagDAO: no.nav.veilarbaktivitet.aktivitet.PlanlagteMoterDAO
     @Mock lateinit var avtaltMedNavService: AvtaltMedNavService
     @Mock lateinit var metricService: MetricService
     @Mock lateinit var sistePeriodeService: SistePeriodeService
@@ -82,7 +84,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
     @BeforeEach
     fun setup() {
         aktivitetService = AktivitetService(aktivitetDAO, avtaltMedNavService, metricService, oversiktenService,
-            planlagteMoterDAO)
+            planlagteMoterDAO, planlagteMoterOppslagDAO)
         appService = AktivitetAppService(authService, aktivitetService, metricService, personService, bigQueryClient, oversiktenService)
         mapperService = AktivitetDataMapperService(authService, aktorOppslagClient, userInContext, kvpService, oppfolgingsperiodeService)
         controller = AktivitetsplanController(authService, appService, mapperService, userInContext, kvpService)

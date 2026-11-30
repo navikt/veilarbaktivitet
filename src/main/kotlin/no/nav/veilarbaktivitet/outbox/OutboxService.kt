@@ -37,8 +37,7 @@ class OutboxService(
         }
     }
 
-    // Hvert 5 min
-    @Scheduled(fixedDelay = 300000, initialDelay = 120000)
+    @Scheduled(fixedDelay = 60000, initialDelay = 60000)
     @SchedulerLock(name = "outbox_kafka_scheduledTask", lockAtMostFor = "PT2M")
     fun sendUsendteMeldinger() {
         outboxSender.sendMeldinger()

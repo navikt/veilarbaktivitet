@@ -58,6 +58,9 @@ class LestAktivitetServiceTest {
     private AktivitetDAO aktivitetDAO;
 
     @Mock
+    private no.nav.veilarbaktivitet.aktivitet.PlanlagteMoterDAO planlagteMoterOppslagDAO;
+
+    @Mock
     private MetricService metricService;
 
     @Mock
@@ -81,7 +84,7 @@ class LestAktivitetServiceTest {
     public void setup() {
         lenient().when(aktivitetDAO.oppdaterAktivitet(any())).thenAnswer(invocation -> invocation.getArgument(0));
         aktivitetService = new AktivitetService(aktivitetDAO, avtaltMedNavService, metricService, oversiktenService,
-                planlagteMoterDAO);
+                planlagteMoterDAO, planlagteMoterOppslagDAO);
     }
 
     @Test

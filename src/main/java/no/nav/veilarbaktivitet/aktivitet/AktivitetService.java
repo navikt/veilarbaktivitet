@@ -1,7 +1,9 @@
 package no.nav.veilarbaktivitet.aktivitet;
 
 import lombok.AllArgsConstructor;
+import no.nav.common.types.identer.EnhetId;
 import no.nav.veilarbaktivitet.aktivitet.domain.*;
+import no.nav.veilarbaktivitet.aktivitet.domain.PlanlagtMote;
 import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.AktivitetsEndring;
 import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.AktivitetsEndringUtil;
 import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.AktivitetsOpprettelse;
@@ -25,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import static java.util.Optional.ofNullable;
 import static no.nav.common.utils.StringUtils.nullOrEmpty;
@@ -47,6 +50,7 @@ public class AktivitetService {
     private final MetricService metricService;
     private final OversiktenService oversiktenService;
     private final PlanlagteMoterDAO planlagteMoterDAO;
+    private final no.nav.veilarbaktivitet.aktivitet.PlanlagteMoterDAO planlagteMoterOppslagDAO;
 
     @Transactional
     public AktivitetData lagreOppdatertAktivitet(AktivitetData aktivitet) {
@@ -73,6 +77,18 @@ public class AktivitetService {
     @Transactional
     public void slettPlanlagteMoterForAktor(Person.AktorId aktorId) {
         planlagteMoterDAO.slettPlanlagteMoterForAktor(aktorId);
+    }
+
+    public List<PlanlagtMote> hentPlanlagteMoterPersonHarTilgangTil(
+            Person.AktorId aktorId, Predicate<EnhetId> harTilgangTilEnhet) {
+        // Cache oppslag på enheter hvis det skulle være flere forskjellige, mulig det finnes cache in AuthService via poao-tilgang bibloteket
+        Map<EnhetId, Boolean> enheterMedTilgang = new HashMap<>();
+        return planlagteMoterOppslagDAO.hentPlanlagteMoter(aktorId, new Date()).stream()
+                .filter(mote -> {
+                    var enhet = mote.getKontorsperreEnhetId();
+                    return enhet == null || enheterMedTilgang.computeIfAbsent(enhet, harTilgangTilEnhet::test);
+                })
+                .toList();
     }
 
     public List<AktivitetData> hentAktiviteterForAktorId(Person.AktorId aktorId) {
