@@ -1,6 +1,7 @@
 package no.nav.veilarbaktivitet.kvp
 
 import no.nav.veilarbaktivitet.aktivitet.AktivitetDAO
+import no.nav.veilarbaktivitet.aktivitet.AktivitetService
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetTransaksjonsType
@@ -13,7 +14,8 @@ import java.util.*
 @Service
 class KVPAvsluttetService(
     private val aktivitetDAO: AktivitetDAO,
-    private val oversiktenService: OversiktenService
+    private val oversiktenService: OversiktenService,
+    private val aktivitetService: AktivitetService
 ) {
 
     private fun settAktiviteterInomKVPPeriodeTilAvbrutt(
@@ -34,7 +36,7 @@ class KVPAvsluttetService(
             }
 
         aktiviteterSomSkalAvbrytes.forEach { oppdatertAktivitet ->
-            aktivitetDAO.oppdaterAktivitet(oppdatertAktivitet)
+            aktivitetService.lagreOppdatertAktivitet(oppdatertAktivitet)
             if (erAvbruttMoteEllerSamtalereferat(oppdatertAktivitet)) {
                 oversiktenService.lagreStoppMeldingOmUdeltSamtalereferatIUtboks(
                     oppdatertAktivitet.aktorId, oppdatertAktivitet.id

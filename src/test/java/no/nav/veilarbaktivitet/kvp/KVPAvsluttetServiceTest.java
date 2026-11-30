@@ -2,6 +2,7 @@ package no.nav.veilarbaktivitet.kvp;
 
 import lombok.val;
 import no.nav.veilarbaktivitet.aktivitet.AktivitetDAO;
+import no.nav.veilarbaktivitet.aktivitet.AktivitetService;
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData;
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus;
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetTypeData;
@@ -36,12 +37,14 @@ public class KVPAvsluttetServiceTest {
     @Mock
     private OversiktenService oversiktenService;
 
+    @Mock
+    private AktivitetService aktivitetService;
     private KVPAvsluttetService kvpService;
 
     @BeforeEach
     void setup() {
         MockitoAnnotations.openMocks(this);
-        kvpService = new KVPAvsluttetService(aktivitetDAO, oversiktenService);
+        kvpService = new KVPAvsluttetService(aktivitetDAO, oversiktenService, aktivitetService);
     }
 
     @ParameterizedTest
@@ -64,8 +67,8 @@ public class KVPAvsluttetServiceTest {
 
         kvpService.håndterKvpAvsluttet(aktorId, Optional.of("ferdig kvp"), Optional.of(now()));
 
-        val rekkefolge = inOrder(aktivitetDAO, oversiktenService);
-        rekkefolge.verify(aktivitetDAO, times(2)).oppdaterAktivitet(any());
+        val rekkefolge = inOrder(aktivitetService, oversiktenService);
+        rekkefolge.verify(aktivitetService, times(2)).lagreOppdatertAktivitet(any());
         rekkefolge.verify(oversiktenService).lagreOppdaterSisteMøteMelding(aktorId);
     }
 
@@ -76,7 +79,7 @@ public class KVPAvsluttetServiceTest {
 
         kvpService.håndterKvpAvsluttet(aktorId, Optional.of("ferdig kvp"), Optional.of(now()));
 
-        verify(aktivitetDAO).oppdaterAktivitet(any());
+        verify(aktivitetService).lagreOppdatertAktivitet(any());
         verify(oversiktenService, never()).lagreOppdaterSisteMøteMelding(aktorId);
     }
 

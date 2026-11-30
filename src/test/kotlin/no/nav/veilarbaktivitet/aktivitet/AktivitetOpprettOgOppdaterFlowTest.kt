@@ -22,6 +22,7 @@ import no.nav.veilarbaktivitet.person.Innsender
 import no.nav.veilarbaktivitet.person.Person
 import no.nav.veilarbaktivitet.person.PersonService
 import no.nav.veilarbaktivitet.person.UserInContext
+import no.nav.veilarbaktivitet.planlagteMoter.PlanlagteMoterDAO
 import no.nav.veilarbaktivitet.testutils.AktivitetDataTestBuilder
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -38,6 +39,7 @@ import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.argumentCaptor
 import org.springframework.web.server.ResponseStatusException
 import java.time.ZonedDateTime
+import java.time.Instant
 import java.util.*
 
 /**
@@ -55,6 +57,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
     @Mock lateinit var metricService: MetricService
     @Mock lateinit var sistePeriodeService: SistePeriodeService
     @Mock lateinit var oversiktenService: OversiktenService
+    @Mock lateinit var planlagteMoterDAO: PlanlagteMoterDAO
     @Mock lateinit var authService: IAuthService
     @Mock lateinit var personService: PersonService
     @Mock lateinit var bigQueryClient: BigQueryClient
@@ -78,7 +81,8 @@ class AktivitetOpprettOgOppdaterFlowTest {
 
     @BeforeEach
     fun setup() {
-        aktivitetService = AktivitetService(aktivitetDAO, avtaltMedNavService, metricService, oversiktenService)
+        aktivitetService = AktivitetService(aktivitetDAO, avtaltMedNavService, metricService, oversiktenService,
+            planlagteMoterDAO)
         appService = AktivitetAppService(authService, aktivitetService, metricService, personService, bigQueryClient, oversiktenService)
         mapperService = AktivitetDataMapperService(authService, aktorOppslagClient, userInContext, kvpService, oppfolgingsperiodeService)
         controller = AktivitetsplanController(authService, appService, mapperService, userInContext, kvpService)
@@ -93,6 +97,59 @@ class AktivitetOpprettOgOppdaterFlowTest {
         `when`(oppfolgingsperiodeService.hentNåværendeÅpenPeriode(aktorId)).thenReturn(
             Oppfolgingsperiode(aktorId.get(), oppfolgingsperiodeId, ZonedDateTime.now(), null)
         )
+    }
+
+    @Nested
+    inner class PlanlagteMoter {
+        @Test
+        fun `opprettelse registrerer det lagrede møtet uten ekstra aktivitetsoppslag`() {
+            setupNavBrukerContext()
+            val dto = baseDtoMedUnikeVerdier(AktivitetTypeDTO.MOTE)
+                .setFraDato(Date.from(Instant.now().plusSeconds(3600)))
+                .setTilDato(Date.from(Instant.now().plusSeconds(7200)))
+            stubOpprettNyAktivitetReturnsInput()
+
+            controller.opprettNyAktivitetPaOppfolgingsPeriode(dto, false)
+
+            verify(planlagteMoterDAO).lagrePlanlagtMote(1L, aktorId, 1L)
+            verify(aktivitetDAO).opprettNyAktivitet(any())
+            verifyNoMoreInteractions(aktivitetDAO)
+        }
+
+        @Test
+        fun `oppdatering bruker det lagrede møtet for å registrere planlagte møter`() {
+            val original = AktivitetDataTestBuilder.nyMoteAktivitet()
+            val lagret = original.withTilDato(Date.from(Instant.now().plusSeconds(7200)))
+            `when`(aktivitetDAO.oppdaterAktivitet(original)).thenReturn(lagret)
+
+            aktivitetService.lagreOppdatertAktivitet(original)
+
+            verify(planlagteMoterDAO).lagrePlanlagtMote(lagret.id, lagret.aktorId, lagret.versjon)
+            verify(aktivitetDAO).oppdaterAktivitet(original)
+            verifyNoMoreInteractions(aktivitetDAO)
+        }
+
+        @Test
+        fun `historisk møte fjernes fra planlagte møter ved oppdatering`() {
+            val historisk = AktivitetDataTestBuilder.nyMoteAktivitet()
+                .withTilDato(Date.from(Instant.now().plusSeconds(7200))).withHistoriskDato(Date())
+            `when`(aktivitetDAO.oppdaterAktivitet(historisk)).thenReturn(historisk)
+
+            aktivitetService.lagreOppdatertAktivitet(historisk)
+
+            verify(planlagteMoterDAO).slettPlanlagtMote(historisk.id)
+            verifyNoMoreInteractions(planlagteMoterDAO)
+        }
+
+        @Test
+        fun `samtalereferat registreres ikke som planlagt møte`() {
+            val referat = AktivitetDataTestBuilder.nySamtaleReferat()
+            `when`(aktivitetDAO.oppdaterAktivitet(referat)).thenReturn(referat)
+
+            aktivitetService.lagreOppdatertAktivitet(referat)
+
+            verifyNoInteractions(planlagteMoterDAO)
+        }
     }
 
     private fun setupNavBrukerContextForOppdater() {

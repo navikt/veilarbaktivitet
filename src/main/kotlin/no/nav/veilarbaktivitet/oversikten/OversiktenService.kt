@@ -6,6 +6,7 @@ import no.nav.common.json.JsonUtils
 import no.nav.common.utils.EnvironmentUtils
 import no.nav.veilarbaktivitet.aktivitet.AktivitetDAO
 import no.nav.veilarbaktivitet.aktivitet.AktivitetId
+import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus
 import no.nav.veilarbaktivitet.outbox.OutboxService
 import no.nav.veilarbaktivitet.oversikten.OversiktenMelding.Kategori.UDELT_SAMTALEREFERAT
 import no.nav.veilarbaktivitet.person.Person.AktorId
@@ -124,11 +125,15 @@ open class OversiktenService(
     }
 
     fun lagreOppdaterSisteMøteMelding(aktorId: AktorId) {
+        lagreOppdaterSisteMøteMelding(aktorId, Instant.now())
+    }
+
+    fun lagreOppdaterSisteMøteMelding(aktorId: AktorId, tidspunkt: Instant = Instant.now()) {
         val møter = aktivitetDAO.hentAlleMoterForPerson(aktorId)
         outboxService.lagreIOutbox(
             sisteAktivitetHendelseTopic,
             aktorId.get(),
-            møter.finnTidspunkter()?.let { JsonUtils.toJson(it) }
+            møter.finnTidspunkter(tidspunkt)?.let { JsonUtils.toJson(it) }
         )
     }
 
@@ -141,18 +146,17 @@ open class OversiktenService(
     }
 }
 
-fun List<AktivitetsplanMote>.finnTidspunkter(): SisteAktivitetDto? {
+fun List<AktivitetsplanMote>.finnTidspunkter(now: Instant = Instant.now()): SisteAktivitetDto? {
     if (this.isEmpty()) return null
-    val now = Instant.now()
     val (moter, samtalereferat) = this
         .sortedBy { it.tidspunkt }
         .partition { it.type == MoteEllerSamtalereferatType.MOTE }
     return SisteAktivitetDto(
         samtalereferat.firstOrNull()?.let { Samtalereferat(it.tidspunkt, it.id) },
-        moter.filter { it.tidspunkt.isBefore(now) }
+        moter.filter { it.erGjennomført(now) }
             .maxByOrNull { it.tidspunkt }
             ?.let { Mote( it.tidspunkt, it.id) },
-        moter.firstOrNull { it.tidspunkt.isAfter(now) }?.let { Mote( it.tidspunkt, it.id) }
+        moter.firstOrNull { !it.erGjennomført(now) }?.let { Mote( it.tidspunkt, it.id) }
     )
 }
 
@@ -184,4 +188,9 @@ data class AktivitetsplanMote(
      *  */
     val tidspunkt: Instant,
     val type: MoteEllerSamtalereferatType,
-)
+    val sluttTidspunkt: Instant?,
+    val status: AktivitetStatus
+) {
+    fun erGjennomført(tidspunkt: Instant): Boolean =
+        status == AktivitetStatus.FULLFORT || sluttTidspunkt?.isBefore(tidspunkt) == true
+}

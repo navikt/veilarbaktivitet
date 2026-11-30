@@ -2,7 +2,7 @@ package no.nav.veilarbaktivitet.aktivitet.domain
 
 import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.spesialEndringer.ReferatEndring
 import no.nav.veilarbaktivitet.eventsLogger.EventType
-import java.util.HashSet
+import java.time.Instant
 
 fun nyopprettetAktivitetKanHaReferat(nyAktivitet: AktivitetData): Boolean {
     val aktivitetstyperSomKanHaReferatNårAktivitetOpprettes: List<AktivitetTypeData> =
@@ -75,3 +75,14 @@ val TYPER_SOM_KAN_OPPRETTES_EKSTERNT: MutableSet<AktivitetTypeData?> = HashSet(
         AktivitetTypeData.IJOBB
     )
 )
+
+fun erPlanlagtMote(aktivitet: AktivitetData): Boolean {
+    if (aktivitet.aktivitetType != AktivitetTypeData.MOTE) return false
+    return aktivitet.historiskDato == null && aktivitet.status != AktivitetStatus.FULLFORT && aktivitet.status != AktivitetStatus.AVBRUTT && aktivitet.tilDato != null && !aktivitet.tilDato
+        .toInstant().isBefore(Instant.now())
+}
+
+fun erMoteMedPassertSluttdato(aktivitet: AktivitetData): Boolean {
+    return aktivitet.aktivitetType == AktivitetTypeData.MOTE && aktivitet.historiskDato == null && aktivitet.tilDato != null && aktivitet.tilDato
+        .toInstant().isBefore(Instant.now())
+}

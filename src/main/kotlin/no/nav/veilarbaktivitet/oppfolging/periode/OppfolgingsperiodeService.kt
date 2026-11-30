@@ -41,6 +41,7 @@ class OppfolgingsperiodeService(
             log.warn("Fant ikke aktorId for oppfolgingsperiode: {}", oppfolgingsperiodeId)
             return
         }
+        aktivitetService.slettPlanlagteMoterForAktor(AktorId(aktorId))
         oversiktenService.sendTombstoneForSiteMøteMelding(AktorId(aktorId))
         oversiktenService.lagreStoppMeldingVedAvsluttOppfolging(AktorId(aktorId))
     }

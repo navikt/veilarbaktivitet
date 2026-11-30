@@ -2,6 +2,7 @@ package no.nav.veilarbaktivitet.admin
 
 import lombok.RequiredArgsConstructor
 import no.nav.veilarbaktivitet.aktivitet.AktivitetDAO
+import no.nav.veilarbaktivitet.aktivitet.AktivitetService
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetTransaksjonsType.KASSERT
@@ -30,8 +31,10 @@ class KasseringsService(
     private val kasseringDAO: KasseringDAO,
     private val oversiktenService: OversiktenService,
     private val aktivitetKafkaProducerService: AktivitetKafkaProducerService,
+    private val aktivitetService: AktivitetService,
 ) {
 
+    @Transactional
     fun kasserAktivitet(aktivitet: AktivitetData, ident: Person.NavIdent, begrunnelse: String? = null) {
         val oppdatertAktivitet = aktivitet.toBuilder()
             .endretAv(ident.get())
@@ -39,10 +42,11 @@ class KasseringsService(
             .endretAvType(Innsender.NAV)
             .transaksjonsType(KASSERT)
             .status(AktivitetStatus.AVBRUTT).build()
-        aktivitetDAO.oppdaterAktivitet(oppdatertAktivitet)
+        aktivitetService.lagreOppdatertAktivitet(oppdatertAktivitet)
 
         if (aktivitet.aktivitetType == AktivitetTypeData.MOTE || aktivitet.aktivitetType == AktivitetTypeData.SAMTALEREFERAT) {
             oversiktenService.lagreStoppMeldingOmUdeltSamtalereferatIUtboks(aktivitet.aktorId, aktivitet.id)
+            oversiktenService.lagreOppdaterSisteMøteMelding(aktivitet.aktorId)
         }
 
         return kasseringDAO.kasserAktivitetMedBegrunnelse(
@@ -53,6 +57,7 @@ class KasseringsService(
     }
 
     @Throws(AktivitetIkkeFunnetFeil::class)
+    @Transactional
     fun kasserAktivitet(kasseringsBestilling: KasseringsBestilling) {
         val aktivitet = aktivitetDAO.hentAktivitetByFunksjonellId(kasseringsBestilling.aktivitetsId)
         if (aktivitet.isEmpty) throw AktivitetIkkeFunnetFeil(

@@ -15,6 +15,7 @@ import no.nav.veilarbaktivitet.oppfolging.periode.SistePeriodeService;
 import no.nav.veilarbaktivitet.oversikten.OversiktenService;
 import no.nav.veilarbaktivitet.person.Innsender;
 import no.nav.veilarbaktivitet.person.Person;
+import no.nav.veilarbaktivitet.planlagteMoter.PlanlagteMoterDAO;
 import no.nav.veilarbaktivitet.testutils.AktivitetDataTestBuilder;
 import no.nav.veilarbaktivitet.testutils.AktivitetDtoTestBuilder;
 import no.nav.veilarbaktivitet.util.DateUtils;
@@ -68,6 +69,9 @@ class LestAktivitetServiceTest {
     @Mock
     private OversiktenService oversiktenService;
 
+    @Mock
+    private PlanlagteMoterDAO planlagteMoterDAO;
+
     @Captor
     private ArgumentCaptor<AktivitetData> argumentCaptor;
 
@@ -75,7 +79,9 @@ class LestAktivitetServiceTest {
 
     @BeforeEach
     public void setup() {
-        aktivitetService = new AktivitetService(aktivitetDAO, avtaltMedNavService, metricService, oversiktenService);
+        lenient().when(aktivitetDAO.oppdaterAktivitet(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        aktivitetService = new AktivitetService(aktivitetDAO, avtaltMedNavService, metricService, oversiktenService,
+                planlagteMoterDAO);
     }
 
     @Test
@@ -141,6 +147,7 @@ class LestAktivitetServiceTest {
         assertThat(capturedAktivitet.getEndretAv(), equalTo("bruker"));
         assertThat(capturedAktivitet.getEndretAvType(), equalTo(Innsender.BRUKER));
         assertThat(capturedAktivitet.getEndretDato()).isCloseTo(DateUtils.zonedDateTimeToDate(sporingsData.getEndretDato()), 1);
+        verifyNoInteractions(planlagteMoterDAO);
     }
 
     @SneakyThrows
@@ -162,6 +169,7 @@ class LestAktivitetServiceTest {
         captureOppdaterAktivitetWithDateArgument();
         assertEquals(AktivitetStatus.GJENNOMFORES, getCapturedAktivitet().getStatus());
         assertThat(getCapturedAktivitet().getEndretDato()).isCloseTo(DateUtils.zonedDateTimeToDate(sporingsData.getEndretDato()), 1);
+        verifyNoInteractions(planlagteMoterDAO);
     }
 
     @Test

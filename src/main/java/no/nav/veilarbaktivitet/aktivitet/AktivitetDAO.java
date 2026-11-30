@@ -661,7 +661,7 @@ public class AktivitetDAO {
     public List<AktivitetsplanMote> hentAlleMoterForPerson(Person.AktorId aktorId) {
         return namedParameterJdbcTemplate.query(
                 """
-                        SELECT A.aktivitet_id, A.fra_dato, A.aktivitet_type_kode
+                        SELECT A.aktivitet_id, A.fra_dato, A.aktivitet_type_kode, A.til_dato, A.livslopstatus_kode
                         FROM AKTIVITET A
                         WHERE A.aktor_id = :aktorId 
                           AND A.aktivitet_type_kode IN ('MOTE', 'SAMTALEREFERAT') 
@@ -673,7 +673,9 @@ public class AktivitetDAO {
                 (rs, rowNum) -> new AktivitetsplanMote(
                         rs.getLong("aktivitet_id"),
                         rs.getTimestamp("fra_dato").toInstant(),
-                        MoteEllerSamtalereferatType.valueOf(rs.getString("aktivitet_type_kode"))
+                        MoteEllerSamtalereferatType.valueOf(rs.getString("aktivitet_type_kode")),
+                        ofNullable(rs.getTimestamp("til_dato")).map(java.sql.Timestamp::toInstant).orElse(null),
+                        AktivitetStatus.valueOf(rs.getString("livslopstatus_kode"))
                 )
         );
     }

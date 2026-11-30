@@ -15,6 +15,7 @@ import no.nav.veilarbaktivitet.oppfolging.periode.IngenGjeldendePeriodeException
 import no.nav.veilarbaktivitet.oversikten.OversiktenService;
 import no.nav.veilarbaktivitet.person.Innsender;
 import no.nav.veilarbaktivitet.person.Person;
+import no.nav.veilarbaktivitet.planlagteMoter.PlanlagteMoterDAO;
 import no.nav.veilarbaktivitet.stilling_fra_nav.LivslopsStatus;
 import no.nav.veilarbaktivitet.util.DateUtils;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,8 @@ import java.util.function.Function;
 
 import static java.util.Optional.ofNullable;
 import static no.nav.common.utils.StringUtils.nullOrEmpty;
+import static no.nav.veilarbaktivitet.aktivitet.domain.AktivitetDomeneReglerKt.erMoteMedPassertSluttdato;
+import static no.nav.veilarbaktivitet.aktivitet.domain.AktivitetDomeneReglerKt.erPlanlagtMote;
 import static no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.AktivitetsOpprettelseUtil.tilAktivitetsData;
 
 @Service
@@ -43,6 +46,34 @@ public class AktivitetService {
     private final AvtaltMedNavService avtaltMedNavService;
     private final MetricService metricService;
     private final OversiktenService oversiktenService;
+    private final PlanlagteMoterDAO planlagteMoterDAO;
+
+    @Transactional
+    public AktivitetData lagreOppdatertAktivitet(AktivitetData aktivitet) {
+        var oppdatert = aktivitetDAO.oppdaterAktivitet(aktivitet);
+        oppdaterMotePlanlagtStatusHvisRelevant(oppdatert);
+        return oppdatert;
+    }
+
+    private void oppdaterMotePlanlagtStatusHvisRelevant(AktivitetData aktivitet) {
+        if (aktivitet.getAktivitetType() != AktivitetTypeData.MOTE) return;
+        if (erPlanlagtMote(aktivitet)) {
+            planlagteMoterDAO.lagrePlanlagtMote(aktivitet.getId(), aktivitet.getAktorId(), aktivitet.getVersjon());
+        } else {
+            planlagteMoterDAO.slettPlanlagtMote(aktivitet.getId());
+        }
+    }
+
+    private void publiserSisteMoteHvisSluttdatoErPassert(AktivitetData aktivitet) {
+        if (erMoteMedPassertSluttdato(aktivitet)) {
+            oversiktenService.lagreOppdaterSisteMøteMelding(aktivitet.getAktorId());
+        }
+    }
+
+    @Transactional
+    public void slettPlanlagteMoterForAktor(Person.AktorId aktorId) {
+        planlagteMoterDAO.slettPlanlagteMoterForAktor(aktorId);
+    }
 
     public List<AktivitetData> hentAktiviteterForAktorId(Person.AktorId aktorId) {
         var aktiviteter = aktivitetDAO.hentAktiviteterForAktorId(aktorId);
@@ -82,9 +113,11 @@ public class AktivitetService {
         return aktivitetDAO.hentAktivitetVersjoner(id);
     }
 
+    @Transactional
     public AktivitetData opprettAktivitetIDB(AktivitetsOpprettelse aktivitet) throws IngenGjeldendePeriodeException {
         var nyAktivivitet = tilAktivitetsData(aktivitet);
         var opprettetAktivitet = aktivitetDAO.opprettNyAktivitet(nyAktivivitet);
+        oppdaterMotePlanlagtStatusHvisRelevant(opprettetAktivitet);
 
         if (TYPER_SOM_OPPDATERER_SISTE_AKTIVITET_MELDING.contains(opprettetAktivitet.getAktivitetType())) {
             oversiktenService.lagreOppdaterSisteMøteMelding(opprettetAktivitet.getAktorId());
@@ -110,11 +143,17 @@ public class AktivitetService {
             avtaltMedNavService.settVarselFerdig(originalAktivitet.getFhoId());
         }
 
-        if(erAvbruttMoteEllerSamtalereferat(nyAktivitet)){
+        var oppdatertAktivitet = lagreOppdatertAktivitet(nyAktivitet);
+        if(erAvbruttMoteEllerSamtalereferat(oppdatertAktivitet)){
             oversiktenService.lagreStoppMeldingOmUdeltSamtalereferatIUtboks(nyAktivitet.getAktorId(), nyAktivitet.getId());
-            oversiktenService.lagreOppdaterSisteMøteMelding(originalAktivitet.getAktorId());
         }
-        return aktivitetDAO.oppdaterAktivitet(nyAktivitet);
+        if (TYPER_SOM_OPPDATERER_SISTE_AKTIVITET_MELDING.contains(oppdatertAktivitet.getAktivitetType())
+                && (oppdatertAktivitet.getStatus() == AktivitetStatus.AVBRUTT
+                || oppdatertAktivitet.getStatus() == AktivitetStatus.FULLFORT
+                || erMoteMedPassertSluttdato(oppdatertAktivitet))) {
+            oversiktenService.lagreOppdaterSisteMøteMelding(oppdatertAktivitet.getAktorId());
+        }
+        return oppdatertAktivitet;
     }
 
     private boolean erAvbruttMoteEllerSamtalereferat(AktivitetData aktivitet){
@@ -156,6 +195,7 @@ public class AktivitetService {
         aktivitetDAO.oppdaterAktivitet(nyAktivitet);
     }
 
+    @Transactional
     public void oppdaterAktivitetFrist(AktivitetData originalAktivitet, AktivitetsEndring aktivitetData) {
         final var oppdatertAktivitetMedNyFrist = originalAktivitet
                 .toBuilder()
@@ -165,9 +205,11 @@ public class AktivitetService {
                 .transaksjonsType(AktivitetTransaksjonsType.AVTALT_DATO_ENDRET)
                 .tilDato(aktivitetData.getMuterbareFelter().getTilDato())
                 .build();
-        aktivitetDAO.oppdaterAktivitet(oppdatertAktivitetMedNyFrist);
+        var lagret = lagreOppdatertAktivitet(oppdatertAktivitetMedNyFrist);
+        publiserSisteMoteHvisSluttdatoErPassert(lagret);
     }
 
+    @Transactional
     public void oppdaterMoteTidStedOgKanal(AktivitetData originalAktivitet, Mote.Endre aktivitetData) {
         final var oppdatertAktivitet = originalAktivitet
                 .toBuilder()
@@ -182,10 +224,11 @@ public class AktivitetService {
                                 .withKanal(aktivitetData.getMoteData().getKanal())
                 ).orElse(null))
                 .build();
-        aktivitetDAO.oppdaterAktivitet(oppdatertAktivitet);
+        lagreOppdatertAktivitet(oppdatertAktivitet);
         oversiktenService.lagreOppdaterSisteMøteMelding(originalAktivitet.getAktorId());
     }
 
+    @Transactional
     public void oppdaterMoteDetaljer(AktivitetData originalAktivitet, Mote.Endre aktivitetData) {
         final var oppdatertAktivitet = originalAktivitet
                 .toBuilder()
@@ -201,21 +244,25 @@ public class AktivitetService {
                                 .withMotedeltakere(aktivitetData.getMoteData().getMotedeltakere()))
                         .orElse(null))
                 .build();
-        aktivitetDAO.oppdaterAktivitet(oppdatertAktivitet);
+        var lagret = lagreOppdatertAktivitet(oppdatertAktivitet);
+        publiserSisteMoteHvisSluttdatoErPassert(lagret);
     }
 
+    @Transactional
     public AktivitetData oppdaterReferat(
             AktivitetData originalAktivitet,
             ReferatEndring referatEndring
     ) {
         final var transaksjon = getReferatTransakjsonType(originalAktivitet, referatEndring);
-        return aktivitetDAO.oppdaterAktivitet(originalAktivitet
+        var lagret = lagreOppdatertAktivitet(originalAktivitet
                 .withEndretDato(DateUtils.zonedDateTimeToDate(referatEndring.getSporingsData().getEndretDato()))
                 .withEndretAv(referatEndring.getSporingsData().getEndretAv())
                 .withEndretAvType(Innsender.NAV) // Bare NAV kan endre referat
                 .withTransaksjonsType(transaksjon)
                 .withMoteData(mergeReferat(originalAktivitet.getMoteData(), referatEndring.getMoteData()))
         );
+        publiserSisteMoteHvisSluttdatoErPassert(lagret);
+        return lagret;
     }
 
     private AktivitetTransaksjonsType getReferatTransakjsonType(AktivitetData originalAktivitet,
@@ -244,6 +291,7 @@ public class AktivitetService {
                 .withStillingFraNavData(aktivitet.getStillingFraNavData()));
     }
 
+    @Transactional
     public AktivitetData oppdaterAktivitet(AktivitetData originalAktivitet, AktivitetsEndring aktivitet) {
         var oppdatertAktivitetBuilder = originalAktivitet
                 .toBuilder()
@@ -257,7 +305,7 @@ public class AktivitetService {
                 .tittel(aktivitet.getMuterbareFelter().getTittel())
                 .transaksjonsType(AktivitetTransaksjonsType.DETALJER_ENDRET).build();
         var oppdatertAktivitet = AktivitetsEndringUtil.berikMedAktivitetsTypeSpesifikkData(oppdatertAktivitetBuilder, aktivitet);
-        final var result = aktivitetDAO.oppdaterAktivitet(oppdatertAktivitet);
+        final var result = lagreOppdatertAktivitet(oppdatertAktivitet);
 
         if (TYPER_SOM_OPPDATERER_SISTE_AKTIVITET_MELDING.contains(aktivitet.getAktivitetType())) {
             oversiktenService.lagreOppdaterSisteMøteMelding(originalAktivitet.getAktorId());
@@ -267,9 +315,10 @@ public class AktivitetService {
         return result;
     }
 
+    @Transactional
     public AktivitetData settAvtalt(AktivitetData originalAktivitet, Ident endretAv, LocalDateTime endretTidspunkt) {
         if (!originalAktivitet.endringTillatt()) throw new IllegalStateException(String.format("Ikke lov å endre aktivtet med id %s", originalAktivitet.getId()));
-        return aktivitetDAO.oppdaterAktivitet(
+        var lagret = lagreOppdatertAktivitet(
                 originalAktivitet
                         .withEndretDato(DateUtils.localDateTimeToDate(endretTidspunkt))
                         .withAvtalt(true)
@@ -277,6 +326,8 @@ public class AktivitetService {
                         .withEndretAv(endretAv.ident())
                         .withEndretAvType(endretAv.identType().toInnsender())
                 );
+        publiserSisteMoteHvisSluttdatoErPassert(lagret);
+        return lagret;
     }
 
     @Transactional
@@ -294,7 +345,7 @@ public class AktivitetService {
                 )
                 .forEach(aktivitet -> {
                     avtaltMedNavService.settVarselFerdig(aktivitet.getFhoId());
-                    aktivitetDAO.oppdaterAktivitet(aktivitet);
+                    lagreOppdatertAktivitet(aktivitet);
                 });
     }
 

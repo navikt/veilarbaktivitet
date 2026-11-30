@@ -141,8 +141,15 @@ internal class OppfolgingsperiodeKafkaTest : SpringBootTestBase() {
     }
 
     @Test
-    fun `slutt på oppfølgingsperiode skal sende tombstone for siste-aktivitet på bruker`() {
+    fun `slutt på oppfølgingsperiode sletter planlagte møter og sender tombstone for siste-aktivitet`() {
         val bruker = navMockService.createHappyBruker()
+        val veileder = navMockService.createVeileder(bruker)
+        aktivitetTestService.opprettAktivitetViaHttp(
+            bruker, veileder, AktivitetDtoTestBuilder.nyAktivitet(AktivitetTypeDTO.MOTE)
+                .setFraDato(Date.from(ZonedDateTime.now().plusDays(1).toInstant()))
+                .setTilDato(Date.from(ZonedDateTime.now().plusDays(1).plusHours(1).toInstant()))
+        )
+        KafkaTestUtils.getSingleRecord(sisteAktivitetConsumer, sisteAktivitetHendelseTopic, DEFAULT_WAIT_TIMEOUT_DURATION)
 
         sendOppfolgingsperiode(avsluttGjeldendePeriode(bruker))
 
@@ -153,6 +160,11 @@ internal class OppfolgingsperiodeKafkaTest : SpringBootTestBase() {
         )
         assertThat(tombstone.key()).isEqualTo(bruker.aktorId.get())
         assertThat(tombstone.value()).isNull()
+        assertThat(jdbcTemplate.queryForList(
+            "SELECT aktivitet_id FROM planlagte_moter WHERE aktor_id = ?",
+            Long::class.javaObjectType,
+            bruker.aktorId.get()
+        )).isEmpty()
     }
 
     @Test

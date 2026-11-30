@@ -57,42 +57,42 @@ class KvpPerioderKafkaConsumerTest : SpringBootTestBase() {
     @Test
     fun `skal avbryte aktiviteter ved avsluttet hendelse fra ny topic`() {
         val aktivitet = aktivitetTestService.opprettAktivitetViaHttp(mockBrukerMedKvp, AktivitetDtoTestBuilder.nyAktivitet(AktivitetTypeDTO.EGEN))
-        assertThat(aktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
-        assertAktivitetHarForventetKontorsperreEnhet(aktivitet.id.toLong(), kvpEnhetId)
 
         publiserKvpPerioderHendelse(
             kvpAvsluttetJson(ZonedDateTime.now().plusMinutes(1))
         )
 
         val oppdatertAktivitet = aktivitetTestService.hentAktivitet(mockBrukerMedKvp, aktivitet.id)
+        assertThat(aktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
+        assertAktivitetHarForventetKontorsperreEnhet(aktivitet.id.toLong(), kvpEnhetId)
         assertThat(oppdatertAktivitet.status).isEqualTo(AktivitetStatus.AVBRUTT)
     }
 
     @Test
     fun `skal ikke endre aktiviteter ved startet hendelse`() {
         val aktivitet = aktivitetTestService.opprettAktivitetViaHttp(mockBrukerMedKvp, AktivitetDtoTestBuilder.nyAktivitet(AktivitetTypeDTO.EGEN))
-        assertThat(aktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
-        assertAktivitetHarForventetKontorsperreEnhet(aktivitet.id.toLong(), kvpEnhetId)
 
         publiserKvpPerioderHendelse(
             kvpStartetJson(ZonedDateTime.now())
         )
 
         val oppdatertAktivitet = aktivitetTestService.hentAktivitet(mockBrukerMedKvp, aktivitet.id)
+        assertThat(aktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
+        assertAktivitetHarForventetKontorsperreEnhet(aktivitet.id.toLong(), kvpEnhetId)
         assertThat(oppdatertAktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
     }
 
     @Test
     fun `skal ikke avbryte aktiviteter ved gammel avsluttet hendelse på ny topic`() {
         val aktivitet = aktivitetTestService.opprettAktivitetViaHttp(mockBrukerMedKvp, AktivitetDtoTestBuilder.nyAktivitet(AktivitetTypeDTO.EGEN))
-        assertThat(aktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
-        assertAktivitetHarForventetKontorsperreEnhet(aktivitet.id.toLong(), kvpEnhetId)
 
         publiserKvpPerioderHendelse(
             kvpAvsluttetJson(ZonedDateTime.of(2026, 10, 12, 23, 59, 59, 0, ZoneId.of("Europe/Oslo")))
         )
 
         val oppdatertAktivitet = aktivitetTestService.hentAktivitet(mockBrukerMedKvp, aktivitet.id)
+        assertThat(aktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
+        assertAktivitetHarForventetKontorsperreEnhet(aktivitet.id.toLong(), kvpEnhetId)
         assertThat(oppdatertAktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
     }
 
@@ -109,11 +109,10 @@ class KvpPerioderKafkaConsumerTest : SpringBootTestBase() {
             mockVeileder,
             aktivitetskort.id
         )
-        assertThat(opprettetAktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
-
         publiserKvpPerioderHendelse(kvpAvsluttetJson(ZonedDateTime.now().plusMinutes(1)))
 
         val oppdatertAktivitet = aktivitetTestService.hentAktivitet(mockBrukerMedKvp, opprettetAktivitet.id)
+        assertThat(opprettetAktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
         assertThat(oppdatertAktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
     }
 
@@ -149,6 +148,11 @@ class KvpPerioderKafkaConsumerTest : SpringBootTestBase() {
             assertThat(meldingEtterKvpAvsluttet.key()).isEqualTo(mockBrukerMedKvp.aktorId.get())
             assertThat(meldingEtterKvpAvsluttet.offset()).isGreaterThan(møterMedMeldinger.last().second.offset())
             assertThat(meldingEtterKvpAvsluttet.value()).isNull()
+            assertThat(jdbcTemplate.queryForList(
+                "SELECT aktivitet_id FROM planlagte_moter WHERE aktor_id = ?",
+                Long::class.javaObjectType,
+                mockBrukerMedKvp.aktorId.get()
+            )).isEmpty()
 
             val ekstraMeldinger = KafkaTestUtils.getRecords(consumer, Duration.ofSeconds(1))
                 .records(sisteAktivitetHendelseTopic)

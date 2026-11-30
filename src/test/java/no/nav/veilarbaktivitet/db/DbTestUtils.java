@@ -32,7 +32,8 @@ public class DbTestUtils {
             "SHEDLOCK",
             "ID_MAPPINGER",
             "OVERSIKTEN_MELDING_AKTIVITET_MAPPING",
-            "OVERSIKTEN_MELDING_MED_METADATA"
+            "OVERSIKTEN_MELDING_MED_METADATA",
+            "PLANLAGTE_MOTER"
     );
 
     public static void cleanupTestDb(JdbcTemplate db) {
