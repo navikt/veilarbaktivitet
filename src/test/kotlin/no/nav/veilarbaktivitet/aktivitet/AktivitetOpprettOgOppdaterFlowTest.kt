@@ -228,7 +228,9 @@ class AktivitetOpprettOgOppdaterFlowTest {
             controller.oppdaterStatus(dto)
 
             val captor = argumentCaptor<Person.AktorId>()
-            verify(oversiktenService).lagreOppdaterSisteMøteMelding(captor.capture())
+            val rekkefolge = inOrder(aktivitetDAO, oversiktenService)
+            rekkefolge.verify(aktivitetDAO).oppdaterAktivitet(any())
+            rekkefolge.verify(oversiktenService).lagreOppdaterSisteMøteMelding(captor.capture())
             assertThat(captor.lastValue.get()).isEqualTo(KJENT_AKTOR_ID.get())
         }
 

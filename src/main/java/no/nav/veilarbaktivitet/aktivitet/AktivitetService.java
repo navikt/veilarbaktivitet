@@ -125,11 +125,12 @@ public class AktivitetService {
             avtaltMedNavService.settVarselFerdig(originalAktivitet.getFhoId());
         }
 
+        var oppdatertAktivitet = aktivitetDAO.oppdaterAktivitet(nyAktivitet);
         if(erAvbruttMoteEllerSamtalereferat(nyAktivitet)){
             oversiktenService.lagreStoppMeldingOmUdeltSamtalereferatIUtboks(nyAktivitet.getAktorId(), nyAktivitet.getId());
             oversiktenService.lagreOppdaterSisteMøteMelding(originalAktivitet.getAktorId());
         }
-        return aktivitetDAO.oppdaterAktivitet(nyAktivitet);
+        return oppdatertAktivitet;
     }
 
     private boolean erAvbruttMoteEllerSamtalereferat(AktivitetData aktivitet){

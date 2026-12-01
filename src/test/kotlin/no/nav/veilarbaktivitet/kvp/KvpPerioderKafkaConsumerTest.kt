@@ -23,7 +23,6 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.kafka.test.utils.KafkaTestUtils
 import java.time.Duration
-import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
@@ -139,7 +138,9 @@ class KvpPerioderKafkaConsumerTest : SpringBootTestBase() {
             møterMedMeldinger.forEach { (møte, meldingEtterOpprettelse) ->
                 assertAktivitetHarForventetKontorsperreEnhet(møte.id.toLong(), kvpEnhetId)
                 assertThat(meldingEtterOpprettelse.key()).isEqualTo(mockBrukerMedKvp.aktorId.get())
-                assertNestePlanlagteMøte(meldingEtterOpprettelse.value(), møte.id.toLong(), møte.fraDato.toInstant())
+                assertNestePlanlagteMøte(meldingEtterOpprettelse.value(), møte.id.toLong(),
+                    møte.fraDato.toInstant().atZone(ZoneId.of("Europe/Oslo"))
+                )
                 assertThat(aktivitetTestService.hentAktivitet(mockBrukerMedKvp, mockVeileder, møte.id).status)
                     .isEqualTo(AktivitetStatus.AVBRUTT)
             }
@@ -157,10 +158,10 @@ class KvpPerioderKafkaConsumerTest : SpringBootTestBase() {
         }
     }
 
-    private fun assertNestePlanlagteMøte(json: String, forventetId: Long, forventetTidspunkt: Instant) {
+    private fun assertNestePlanlagteMøte(json: String, forventetId: Long, forventetTidspunkt: ZonedDateTime) {
         val nestePlanlagteMote = JsonUtils.getMapper().readTree(json).get("nestePlanlagteMote")
         assertThat(nestePlanlagteMote.get("id").asLong()).isEqualTo(forventetId)
-        assertThat(Instant.ofEpochSecond(nestePlanlagteMote.get("tidspunkt").asLong())).isEqualTo(forventetTidspunkt)
+        assertThat(ZonedDateTime.parse(nestePlanlagteMote.get("tidspunkt").asString())).isEqualTo(forventetTidspunkt)
     }
 
     private fun kvpStartetJson(startetDato: ZonedDateTime): String {
