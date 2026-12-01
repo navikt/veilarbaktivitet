@@ -7,6 +7,7 @@ import no.nav.common.utils.EnvironmentUtils
 import no.nav.veilarbaktivitet.aktivitet.AktivitetDAO
 import no.nav.veilarbaktivitet.aktivitet.AktivitetId
 import no.nav.veilarbaktivitet.outbox.OutboxService
+import no.nav.veilarbaktivitet.oversikten.MoteDto
 import no.nav.veilarbaktivitet.oversikten.OversiktenMelding.Kategori.UDELT_SAMTALEREFERAT
 import no.nav.veilarbaktivitet.person.Person.AktorId
 import org.slf4j.LoggerFactory
@@ -168,9 +169,11 @@ data class MoteDto(
 }
 
 data class SisteSamtalereferatDto(
-    val tidspunkt: Instant,
+    val tidspunkt: ZonedDateTime,
     val id: Long,
-)
+) {
+    constructor(tidspunkt: Instant, id: Long): this(tidspunkt.atZone(ZoneId.of("Europe/Oslo")), id)
+}
 
 /* Aktivtet som i noe har skjedd, ikke som i aktivitetsplanen-aktivitet */
 class SisteAktivitetDto(
