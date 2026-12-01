@@ -212,7 +212,6 @@ public class AktivitetService {
         aktivitetDAO.oppdaterAktivitet(nyAktivitet);
     }
 
-    @Transactional
     public void oppdaterAktivitetFrist(AktivitetData originalAktivitet, AktivitetsEndring aktivitetData) {
         final var oppdatertAktivitetMedNyFrist = originalAktivitet
                 .toBuilder()
@@ -226,7 +225,6 @@ public class AktivitetService {
         publiserSisteMoteHvisSluttdatoErPassert(lagret);
     }
 
-    @Transactional
     public void oppdaterMoteTidStedOgKanal(AktivitetData originalAktivitet, Mote.Endre aktivitetData) {
         final var oppdatertAktivitet = originalAktivitet
                 .toBuilder()
