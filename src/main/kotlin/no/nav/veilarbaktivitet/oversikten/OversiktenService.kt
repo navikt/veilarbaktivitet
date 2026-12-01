@@ -14,6 +14,8 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.*
 
 @Service
@@ -148,29 +150,33 @@ fun List<AktivitetsplanMote>.finnTidspunkter(): SisteAktivitetDto? {
         .sortedBy { it.tidspunkt }
         .partition { it.type == MoteEllerSamtalereferatType.MOTE }
     return SisteAktivitetDto(
-        samtalereferat.firstOrNull()?.let { Samtalereferat(it.tidspunkt, it.id) },
+        samtalereferat.firstOrNull()
+            ?.let { SisteSamtalereferatDto(it.tidspunkt, it.id) },
         moter.filter { it.tidspunkt.isBefore(now) }
             .maxByOrNull { it.tidspunkt }
-            ?.let { Mote( it.tidspunkt, it.id) },
-        moter.firstOrNull { it.tidspunkt.isAfter(now) }?.let { Mote( it.tidspunkt, it.id) }
+            ?.let { MoteDto( it.tidspunkt, it.id) },
+        moter.firstOrNull { it.tidspunkt.isAfter(now) }
+            ?.let { MoteDto( it.tidspunkt, it.id) }
     )
 }
 
-data class Mote(
-    val tidspunkt: Instant,
+data class MoteDto(
+    val tidspunkt: ZonedDateTime,
     val id: Long,
-)
+) {
+    constructor(tidspunkt: Instant, id: Long): this(tidspunkt.atZone(ZoneId.of("Europe/Oslo")), id)
+}
 
-data class Samtalereferat(
+data class SisteSamtalereferatDto(
     val tidspunkt: Instant,
     val id: Long,
 )
 
 /* Aktivtet som i noe har skjedd, ikke som i aktivitetsplanen-aktivitet */
 class SisteAktivitetDto(
-    val sisteSamtalereferat: Samtalereferat?,
-    val sisteGjennomforteMote: Mote?,
-    val nestePlanlagteMote: Mote?,
+    val sisteSamtalereferat: SisteSamtalereferatDto?,
+    val sisteGjennomforteMote: MoteDto?,
+    val nestePlanlagteMote: MoteDto?,
 )
 
 enum class MoteEllerSamtalereferatType {
