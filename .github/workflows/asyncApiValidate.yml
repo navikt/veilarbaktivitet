@@ -23,3 +23,7 @@ jobs:
       - name: generate documentaion (denne tar litt tid)
         working-directory: src/main/resources/schemas/akaas
         run: asyncapi validate AktivitetskortV1.asyncapi.yml
+
+      - name: Validate siste aktivitet hendelse
+        working-directory: src/main/resources/schemas/siste-aktivitet-hendelse
+        run: asyncapi validate SisteAktivitetHendelseV1.asyncapi.yml

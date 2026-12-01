@@ -19,6 +19,14 @@ Tilgang til enheten til bruker sjekkes via [dab](https://github.com/navikt/dab) 
 - Hvis bruker har oppgitt enhet som en AD-gruppe på formen `0000-GA-ENHET_<enhetId>` returner Permit, hvis ikke returner Deny
 
 
+## AsyncAPI-dokumentasjon
+
+- [Aktivitetskort as a service (AkaaS)](https://navikt.github.io/veilarbaktivitet/aktivitetskortV1/)
+- [Siste aktivitet hendelse](https://navikt.github.io/veilarbaktivitet/sisteAktivitetHendelseV1/) – oppsummering av møter og samtalereferat på `dab.siste-aktivitet-hendelse-v1`.
+
+Kildene og JSON Schema ligger i [src/main/resources/schemas](src/main/resources/schemas).
+Dokumentasjon og skjemaer publiseres til GitHub Pages ved endringer på `main`.
+
 ## Kontakt og spørsmål
 Opprett en issue i GitHub for eventuelle spørsmål. 
 
