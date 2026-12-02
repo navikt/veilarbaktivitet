@@ -109,10 +109,11 @@ class KvpPerioderKafkaConsumerTest : SpringBootTestBase() {
             mockVeileder,
             aktivitetskort.id
         )
+        assertThat(opprettetAktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
+
         publiserKvpPerioderHendelse(kvpAvsluttetJson(ZonedDateTime.now().plusMinutes(1)))
 
         val oppdatertAktivitet = aktivitetTestService.hentAktivitet(mockBrukerMedKvp, opprettetAktivitet.id)
-        assertThat(opprettetAktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
         assertThat(oppdatertAktivitet.status).isEqualTo(AktivitetStatus.PLANLAGT)
     }
 

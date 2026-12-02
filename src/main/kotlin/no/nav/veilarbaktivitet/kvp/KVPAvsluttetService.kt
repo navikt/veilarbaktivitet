@@ -6,9 +6,13 @@ import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetTransaksjonsType
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetTypeData
+import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.SporingsData
+import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.spesialEndringer.StatusEndring
 import no.nav.veilarbaktivitet.oversikten.OversiktenService
+import no.nav.veilarbaktivitet.person.Innsender
 import no.nav.veilarbaktivitet.person.Person
 import org.springframework.stereotype.Service
+import java.time.ZonedDateTime
 import java.util.*
 
 @Service
@@ -27,22 +31,29 @@ class KVPAvsluttetService(
             .filter(::filtrerKontorSperretOgStatusErIkkeAvBruttEllerFullfort)
             .filter(::filtrerEksterneAktiviteter)
             .filter { aktivitet -> aktivitet.opprettetDato.before(kvpAvsluttetTidspunkt) }
-            .map { aktivitet ->
-                settKVPAktivitetTilAvbrutt(
-                    aktivitet,
-                    avsluttetBegrunnelse,
-                    kvpAvsluttetTidspunkt
-                )
-            }
 
-        aktiviteterSomSkalAvbrytes.forEach { oppdatertAktivitet ->
-            aktivitetService.lagreOppdatertAktivitet(oppdatertAktivitet)
-            if (erAvbruttMoteEllerSamtalereferat(oppdatertAktivitet)) {
+        aktiviteterSomSkalAvbrytes.forEach { aktivitet ->
+            aktivitetService.oppdaterStatus(
+                aktivitet,
+                StatusEndring(
+                    aktivitet.id,
+                    aktivitet.versjon,
+                    sporingsData = SporingsData(
+                        endretAv = "System",
+                        endretAvType = Innsender.SYSTEM,
+                        endretDato = ZonedDateTime.now()
+                    ),
+                    avsluttetKommentar = avsluttetBegrunnelse,
+                    status = AktivitetStatus.AVBRUTT
+                )
+            )
+            if (erAvbruttMoteEllerSamtalereferat(aktivitet)) {
                 oversiktenService.lagreStoppMeldingOmUdeltSamtalereferatIUtboks(
-                    oppdatertAktivitet.aktorId, oppdatertAktivitet.id
+                    aktivitet.aktorId, aktivitet.id
                 )
             }
         }
+
         if (aktiviteterSomSkalAvbrytes.any(::erAvbruttMoteEllerSamtalereferat)) {
             oversiktenService.lagreOppdaterSisteMøteMelding(aktoerId)
         }
@@ -66,18 +77,6 @@ class KVPAvsluttetService(
 
     private fun filtrerEksterneAktiviteter(aktivitetData: AktivitetData): Boolean {
         return AktivitetTypeData.EKSTERNAKTIVITET != aktivitetData.aktivitetType
-    }
-
-    private fun settKVPAktivitetTilAvbrutt(
-        aktivitetData: AktivitetData,
-        avsluttetBegrunnelse: String,
-        avsluttetDato: Date
-    ): AktivitetData {
-        return aktivitetData
-            .withTransaksjonsType(AktivitetTransaksjonsType.STATUS_ENDRET)
-            .withStatus(AktivitetStatus.AVBRUTT)
-            .withAvsluttetKommentar(avsluttetBegrunnelse)
-            .withEndretDato(avsluttetDato)
     }
 
     private fun erAvbruttMoteEllerSamtalereferat(aktivitet: AktivitetData): Boolean {

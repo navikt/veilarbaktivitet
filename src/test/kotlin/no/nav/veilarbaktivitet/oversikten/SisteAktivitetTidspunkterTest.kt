@@ -15,7 +15,7 @@ class SisteAktivitetTidspunkterTest {
         val melding = listOf(møte).finnTidspunkter(now)!!
 
         assertThat(melding.sisteGjennomforteMote).isNull()
-        assertThat(melding.nestePlanlagteMote).isEqualTo(Mote(møte.tidspunkt, møte.id))
+        assertThat(melding.nestePlanlagteMote).isEqualTo(MoteDto(møte.tidspunkt, møte.id))
     }
 
     @Test
@@ -26,8 +26,8 @@ class SisteAktivitetTidspunkterTest {
         val etterSlutt = listOf(møte).finnTidspunkter(now.plusNanos(1))!!
 
         assertThat(vedSlutt.sisteGjennomforteMote).isNull()
-        assertThat(vedSlutt.nestePlanlagteMote).isEqualTo(Mote(møte.tidspunkt, møte.id))
-        assertThat(etterSlutt.sisteGjennomforteMote).isEqualTo(Mote(møte.tidspunkt, møte.id))
+        assertThat(vedSlutt.nestePlanlagteMote).isEqualTo(MoteDto(møte.tidspunkt, møte.id))
+        assertThat(etterSlutt.sisteGjennomforteMote).isEqualTo(MoteDto(møte.tidspunkt, møte.id))
         assertThat(etterSlutt.nestePlanlagteMote).isNull()
     }
 
@@ -39,8 +39,8 @@ class SisteAktivitetTidspunkterTest {
 
         val melding = listOf(fremtidig, pågående, gjennomført).finnTidspunkter(now)!!
 
-        assertThat(melding.sisteGjennomforteMote).isEqualTo(Mote(gjennomført.tidspunkt, gjennomført.id))
-        assertThat(melding.nestePlanlagteMote).isEqualTo(Mote(pågående.tidspunkt, pågående.id))
+        assertThat(melding.sisteGjennomforteMote).isEqualTo(MoteDto(gjennomført.tidspunkt, gjennomført.id))
+        assertThat(melding.nestePlanlagteMote).isEqualTo(MoteDto(pågående.tidspunkt, pågående.id))
     }
 
     @Test
@@ -49,7 +49,7 @@ class SisteAktivitetTidspunkterTest {
 
         val melding = listOf(referat).finnTidspunkter(now)!!
 
-        assertThat(melding.sisteSamtalereferat).isEqualTo(Samtalereferat(referat.tidspunkt, referat.id))
+        assertThat(melding.sisteSamtalereferat).isEqualTo(SisteSamtalereferatDto(referat.tidspunkt, referat.id))
         assertThat(melding.sisteGjennomforteMote).isNull()
         assertThat(melding.nestePlanlagteMote).isNull()
     }
@@ -63,7 +63,7 @@ class SisteAktivitetTidspunkterTest {
 
         val melding = listOf(møte).finnTidspunkter(now)!!
 
-        assertThat(melding.sisteGjennomforteMote).isEqualTo(Mote(møte.tidspunkt, møte.id))
+        assertThat(melding.sisteGjennomforteMote).isEqualTo(MoteDto(møte.tidspunkt, møte.id))
         assertThat(melding.nestePlanlagteMote).isNull()
     }
 }

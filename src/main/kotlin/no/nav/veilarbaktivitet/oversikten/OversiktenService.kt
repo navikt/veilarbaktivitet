@@ -8,6 +8,7 @@ import no.nav.veilarbaktivitet.aktivitet.AktivitetDAO
 import no.nav.veilarbaktivitet.aktivitet.AktivitetId
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus
 import no.nav.veilarbaktivitet.outbox.OutboxService
+import no.nav.veilarbaktivitet.oversikten.MoteDto
 import no.nav.veilarbaktivitet.oversikten.OversiktenMelding.Kategori.UDELT_SAMTALEREFERAT
 import no.nav.veilarbaktivitet.person.Person.AktorId
 import org.slf4j.LoggerFactory
@@ -15,6 +16,8 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.*
 
 @Service
@@ -148,33 +151,40 @@ open class OversiktenService(
 
 fun List<AktivitetsplanMote>.finnTidspunkter(now: Instant = Instant.now()): SisteAktivitetDto? {
     if (this.isEmpty()) return null
+    val now = Instant.now()
     val (moter, samtalereferat) = this
         .sortedBy { it.tidspunkt }
         .partition { it.type == MoteEllerSamtalereferatType.MOTE }
     return SisteAktivitetDto(
-        samtalereferat.firstOrNull()?.let { Samtalereferat(it.tidspunkt, it.id) },
-        moter.filter { it.erGjennomført(now) }
+        samtalereferat.firstOrNull()
+            ?.let { SisteSamtalereferatDto(it.tidspunkt, it.id) },
+        moter.filter { it.tidspunkt.isBefore(now) }
             .maxByOrNull { it.tidspunkt }
-            ?.let { Mote( it.tidspunkt, it.id) },
-        moter.firstOrNull { !it.erGjennomført(now) }?.let { Mote( it.tidspunkt, it.id) }
+            ?.let { MoteDto( it.tidspunkt, it.id) },
+        moter.firstOrNull { it.tidspunkt.isAfter(now) }
+            ?.let { MoteDto( it.tidspunkt, it.id) }
     )
 }
 
-data class Mote(
-    val tidspunkt: Instant,
+data class MoteDto(
+    val tidspunkt: ZonedDateTime,
     val id: Long,
-)
+) {
+    constructor(tidspunkt: Instant, id: Long): this(tidspunkt.atZone(ZoneId.of("Europe/Oslo")), id)
+}
 
-data class Samtalereferat(
-    val tidspunkt: Instant,
+data class SisteSamtalereferatDto(
+    val tidspunkt: ZonedDateTime,
     val id: Long,
-)
+) {
+    constructor(tidspunkt: Instant, id: Long): this(tidspunkt.atZone(ZoneId.of("Europe/Oslo")), id)
+}
 
 /* Aktivtet som i noe har skjedd, ikke som i aktivitetsplanen-aktivitet */
 class SisteAktivitetDto(
-    val sisteSamtalereferat: Samtalereferat?,
-    val sisteGjennomforteMote: Mote?,
-    val nestePlanlagteMote: Mote?,
+    val sisteSamtalereferat: SisteSamtalereferatDto?,
+    val sisteGjennomforteMote: MoteDto?,
+    val nestePlanlagteMote: MoteDto?,
 )
 
 enum class MoteEllerSamtalereferatType {
@@ -190,7 +200,7 @@ data class AktivitetsplanMote(
     val type: MoteEllerSamtalereferatType,
     val sluttTidspunkt: Instant?,
     val status: AktivitetStatus
-) {
+)  {
     fun erGjennomført(tidspunkt: Instant): Boolean =
         status == AktivitetStatus.FULLFORT || sluttTidspunkt?.isBefore(tidspunkt) == true
 }

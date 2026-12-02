@@ -243,7 +243,6 @@ public class AktivitetService {
         oversiktenService.lagreOppdaterSisteMøteMelding(originalAktivitet.getAktorId());
     }
 
-    @Transactional
     public void oppdaterMoteDetaljer(AktivitetData originalAktivitet, Mote.Endre aktivitetData) {
         final var oppdatertAktivitet = originalAktivitet
                 .toBuilder()
@@ -263,7 +262,6 @@ public class AktivitetService {
         publiserSisteMoteHvisSluttdatoErPassert(lagret);
     }
 
-    @Transactional
     public AktivitetData oppdaterReferat(
             AktivitetData originalAktivitet,
             ReferatEndring referatEndring
@@ -306,7 +304,6 @@ public class AktivitetService {
                 .withStillingFraNavData(aktivitet.getStillingFraNavData()));
     }
 
-    @Transactional
     public AktivitetData oppdaterAktivitet(AktivitetData originalAktivitet, AktivitetsEndring aktivitet) {
         var oppdatertAktivitetBuilder = originalAktivitet
                 .toBuilder()
@@ -330,7 +327,6 @@ public class AktivitetService {
         return result;
     }
 
-    @Transactional
     public AktivitetData settAvtalt(AktivitetData originalAktivitet, Ident endretAv, LocalDateTime endretTidspunkt) {
         if (!originalAktivitet.endringTillatt()) throw new IllegalStateException(String.format("Ikke lov å endre aktivtet med id %s", originalAktivitet.getId()));
         var lagret = lagreOppdatertAktivitet(
