@@ -6,13 +6,9 @@ import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetTransaksjonsType
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetTypeData
-import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.SporingsData
-import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.spesialEndringer.StatusEndring
 import no.nav.veilarbaktivitet.oversikten.OversiktenService
-import no.nav.veilarbaktivitet.person.Innsender
 import no.nav.veilarbaktivitet.person.Person
 import org.springframework.stereotype.Service
-import java.time.ZonedDateTime
 import java.util.*
 
 @Service
@@ -31,22 +27,16 @@ class KVPAvsluttetService(
             .filter(::filtrerKontorSperretOgStatusErIkkeAvBruttEllerFullfort)
             .filter(::filtrerEksterneAktiviteter)
             .filter { aktivitet -> aktivitet.opprettetDato.before(kvpAvsluttetTidspunkt) }
+            .map { aktivitet ->
+                aktivitet
+                    .withTransaksjonsType(AktivitetTransaksjonsType.STATUS_ENDRET)
+                    .withStatus(AktivitetStatus.AVBRUTT)
+                    .withAvsluttetKommentar(avsluttetBegrunnelse)
+                    .withEndretDato(kvpAvsluttetTidspunkt)
+            }
 
         aktiviteterSomSkalAvbrytes.forEach { aktivitet ->
-            aktivitetService.oppdaterStatus(
-                aktivitet,
-                StatusEndring(
-                    aktivitet.id,
-                    aktivitet.versjon,
-                    sporingsData = SporingsData(
-                        endretAv = "System",
-                        endretAvType = Innsender.SYSTEM,
-                        endretDato = ZonedDateTime.now()
-                    ),
-                    avsluttetKommentar = avsluttetBegrunnelse,
-                    status = AktivitetStatus.AVBRUTT
-                )
-            )
+            aktivitetService.lagreOppdatertAktivitet(aktivitet)
             if (erAvbruttMoteEllerSamtalereferat(aktivitet)) {
                 oversiktenService.lagreStoppMeldingOmUdeltSamtalereferatIUtboks(
                     aktivitet.aktorId, aktivitet.id

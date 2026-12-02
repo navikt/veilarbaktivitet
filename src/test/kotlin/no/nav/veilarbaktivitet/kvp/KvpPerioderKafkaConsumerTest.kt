@@ -165,7 +165,8 @@ class KvpPerioderKafkaConsumerTest : SpringBootTestBase() {
     private fun assertNestePlanlagteMøte(json: String, forventetId: Long, forventetTidspunkt: Instant) {
         val nestePlanlagteMote = JsonUtils.getMapper().readTree(json).get("nestePlanlagteMote")
         assertThat(nestePlanlagteMote.get("id").asLong()).isEqualTo(forventetId)
-        assertThat(Instant.ofEpochSecond(nestePlanlagteMote.get("tidspunkt").asLong())).isEqualTo(forventetTidspunkt)
+        assertThat(ZonedDateTime.parse(nestePlanlagteMote.get("tidspunkt").asString()).toInstant())
+            .isEqualTo(forventetTidspunkt)
     }
 
     private fun kvpStartetJson(startetDato: ZonedDateTime): String {

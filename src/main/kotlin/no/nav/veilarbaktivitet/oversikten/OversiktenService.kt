@@ -151,17 +151,16 @@ open class OversiktenService(
 
 fun List<AktivitetsplanMote>.finnTidspunkter(now: Instant = Instant.now()): SisteAktivitetDto? {
     if (this.isEmpty()) return null
-    val now = Instant.now()
     val (moter, samtalereferat) = this
         .sortedBy { it.tidspunkt }
         .partition { it.type == MoteEllerSamtalereferatType.MOTE }
     return SisteAktivitetDto(
         samtalereferat.firstOrNull()
             ?.let { SisteSamtalereferatDto(it.tidspunkt, it.id) },
-        moter.filter { it.tidspunkt.isBefore(now) }
+        moter.filter { it.erGjennomført(now) }
             .maxByOrNull { it.tidspunkt }
             ?.let { MoteDto( it.tidspunkt, it.id) },
-        moter.firstOrNull { it.tidspunkt.isAfter(now) }
+        moter.firstOrNull { !it.erGjennomført(now) }
             ?.let { MoteDto( it.tidspunkt, it.id) }
     )
 }

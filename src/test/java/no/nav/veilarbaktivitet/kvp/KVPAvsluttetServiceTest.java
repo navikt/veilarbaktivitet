@@ -6,7 +6,6 @@ import no.nav.veilarbaktivitet.aktivitet.AktivitetService;
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData;
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus;
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetTypeData;
-import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.spesialEndringer.StatusEndring;
 import no.nav.veilarbaktivitet.oversikten.OversiktenService;
 import no.nav.veilarbaktivitet.person.Person;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,7 +14,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.mockito.stubbing.Answer;
 
 import java.time.ZonedDateTime;
 import java.util.Date;
@@ -47,9 +45,6 @@ public class KVPAvsluttetServiceTest {
     void setup() {
         MockitoAnnotations.openMocks(this);
         kvpService = new KVPAvsluttetService(aktivitetDAO, oversiktenService, aktivitetService);
-        when(aktivitetService.oppdaterStatus(any(), any()))
-                .thenAnswer(arg -> ((AktivitetData) arg.getArgument(0))
-                        .withStatus(((StatusEndring) arg.getArgument(1)).getStatus()));
     }
 
     @ParameterizedTest
@@ -73,7 +68,7 @@ public class KVPAvsluttetServiceTest {
         kvpService.håndterKvpAvsluttet(aktorId, Optional.of("ferdig kvp"), Optional.of(now()));
 
         val rekkefolge = inOrder(aktivitetService, oversiktenService);
-        rekkefolge.verify(aktivitetService, times(2)).oppdaterStatus(any(), any());
+        rekkefolge.verify(aktivitetService, times(2)).lagreOppdatertAktivitet(any());
         rekkefolge.verify(oversiktenService).lagreOppdaterSisteMøteMelding(aktorId);
     }
 
@@ -84,7 +79,7 @@ public class KVPAvsluttetServiceTest {
 
         kvpService.håndterKvpAvsluttet(aktorId, Optional.of("ferdig kvp"), Optional.of(now()));
 
-        verify(aktivitetService).oppdaterStatus(any(), any());
+        verify(aktivitetService).lagreOppdatertAktivitet(any());
         verify(oversiktenService, never()).lagreOppdaterSisteMøteMelding(aktorId);
     }
 
