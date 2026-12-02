@@ -53,9 +53,9 @@ definitions:
       id:
         $ref: "#/definitions/aktivitetsId"
     description: |
-      Møtet med senest fra-dato strengt før beregningstidspunktet blant gjeldende, ikke historiske
-      og ikke avbrutte møter. Til-dato og status FULLFORT avgjør ikke om møtet regnes som gjennomført.
-      null om ingen finnes.
+      Møtet med senest fra-dato blant gjeldende, ikke historiske og ikke avbrutte møter som har
+      til-dato strengt før beregningstidspunktet eller status FULLFORT. Tidspunktet i meldingen
+      er fortsatt møtets fra-dato. null om ingen finnes.
   nestePlanlagteMote:
     title: MoteDto
     type:
@@ -71,8 +71,9 @@ definitions:
       id:
         $ref: "#/definitions/aktivitetsId"
     description: |
-      Møtet med tidligst fra-dato strengt etter beregningstidspunktet blant gjeldende, ikke historiske
-      og ikke avbrutte møter. null om ingen finnes. Feltet oppdateres ikke automatisk når tiden går.
+      Møtet med tidligst fra-dato blant gjeldende, ikke historiske og ikke avbrutte møter som ikke
+      regnes som gjennomført. Pågående møter er med til til-dato er passert eller status er FULLFORT.
+      null om ingen finnes. Planlagte møter behandles også av cron-jobben når tiden går.
   tidspunkt:
     type: string
     format: date-time

@@ -17,3 +17,7 @@ gradle-app.setting
 
 # Cache of project
 .gradletasknamecache
+
+# Generated AsyncAPI documentation
+/src/main/resources/schemas/akaas/aktivitetskortV1-doc/
+/src/main/resources/schemas/siste-aktivitet-hendelse/sisteAktivitetHendelseV1-doc/
