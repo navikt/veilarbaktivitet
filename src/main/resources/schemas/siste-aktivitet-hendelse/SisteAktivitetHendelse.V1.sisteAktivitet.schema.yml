@@ -1,0 +1,89 @@
+"$schema": http://json-schema.org/draft-07/schema#
+"$id": "https://navikt.github.io/veilarbaktivitet/schemas/siste-aktivitet-hendelse/SisteAktivitetHendelse.V1.sisteAktivitet.schema.yml"
+title: SisteAktivitetDto
+description: |
+  Fullstendig oppsummering av brukerens gjeldende møter og samtalereferat. Meldingen er et komplett
+  snapshot - feltene overskrives, ikke slås sammen med tidligere meldinger. En Kafka-tombstone
+  (null verdi) betyr at oppsummeringen for meldingsnøkkelen skal slettes.
+type: object
+additionalProperties: false
+required:
+  - sisteSamtalereferat
+  - sisteGjennomforteMote
+  - nestePlanlagteMote
+properties:
+  sisteSamtalereferat:
+    $ref: "#/definitions/samtalereferat"
+  sisteGjennomforteMote:
+    $ref: "#/definitions/sisteGjennomforteMote"
+  nestePlanlagteMote:
+    $ref: "#/definitions/nestePlanlagteMote"
+
+definitions:
+  samtalereferat:
+    title: SisteSamtalereferatDto
+    type:
+      - object
+      - 'null'
+    additionalProperties: false
+    required:
+      - tidspunkt
+      - id
+    properties:
+      tidspunkt:
+        $ref: "#/definitions/tidspunkt"
+      id:
+        $ref: "#/definitions/aktivitetsId"
+    description: |
+      Samtalereferatet med tidligst fra-dato blant gjeldende, ikke historiske og ikke avbrutte
+      samtalereferat. Dagens implementasjon velger det eldste, til tross for feltnavnet.
+      Verken passert fra-dato eller publisert referattekst er et krav. null om ingen finnes.
+  sisteGjennomforteMote:
+    title: MoteDto
+    type:
+      - object
+      - 'null'
+    additionalProperties: false
+    required:
+      - tidspunkt
+      - id
+    properties:
+      tidspunkt:
+        $ref: "#/definitions/tidspunkt"
+      id:
+        $ref: "#/definitions/aktivitetsId"
+    description: |
+      Møtet med senest fra-dato blant gjeldende, ikke historiske og ikke avbrutte møter som har
+      til-dato strengt før beregningstidspunktet eller status FULLFORT. Tidspunktet i meldingen
+      er fortsatt møtets fra-dato. null om ingen finnes.
+  nestePlanlagteMote:
+    title: MoteDto
+    type:
+      - object
+      - 'null'
+    additionalProperties: false
+    required:
+      - tidspunkt
+      - id
+    properties:
+      tidspunkt:
+        $ref: "#/definitions/tidspunkt"
+      id:
+        $ref: "#/definitions/aktivitetsId"
+    description: |
+      Møtet med tidligst fra-dato blant gjeldende, ikke historiske og ikke avbrutte møter som ikke
+      regnes som gjennomført. Pågående møter er med til til-dato er passert eller status er FULLFORT.
+      null om ingen finnes. Planlagte møter behandles også av cron-jobben når tiden går.
+  tidspunkt:
+    type: string
+    format: date-time
+    examples:
+      - '2023-06-15T12:00:00+02:00'
+      - '2023-12-15T12:00:00+01:00'
+    description: Fra-dato på aktiviteten i ISO-8601 format (java.time.ZonedDateTime) med numerisk tidssone-offset. Tidspunktet er alltid i tidssonen Europe/Oslo.
+  aktivitetsId:
+    type: integer
+    format: int64
+    examples:
+      - 123456789
+    description: Unik id for aktiviteten i veilarbaktivitet.
