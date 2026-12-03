@@ -73,7 +73,7 @@ definitions:
     description: |
       Møtet med tidligst fra-dato blant gjeldende, ikke historiske og ikke avbrutte møter som ikke
       regnes som gjennomført. Pågående møter er med til til-dato er passert eller status er FULLFORT.
-      null om ingen finnes. Planlagte møter behandles også av cron-jobben når tiden går.
+      null om ingen finnes. Planlagte møter behandles også av en cron-jobb når tiden går.
   tidspunkt:
     type: string
     format: date-time

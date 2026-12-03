@@ -5,7 +5,6 @@ import no.nav.veilarbaktivitet.aktivitet.Historikk
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetTypeData.*
-import no.nav.veilarbaktivitet.aktivitet.domain.Motedeltaker
 import no.nav.veilarbaktivitet.aktivitet.domain.MotedeltakerRolle
 import no.nav.veilarbaktivitet.aktivitetskort.dto.AktivitetskortType
 import no.nav.veilarbaktivitet.aktivitetskort.dto.aktivitetskort.LenkeType
@@ -13,14 +12,16 @@ import no.nav.veilarbaktivitet.arkivering.ArkivAktivitet
 import no.nav.veilarbaktivitet.arkivering.ArkivDialogtråd
 import no.nav.veilarbaktivitet.arkivering.Detalj
 import no.nav.veilarbaktivitet.arkivering.EksternHandling
-import no.nav.veilarbaktivitet.arkivering.Stil
 import no.nav.veilarbaktivitet.arkivering.Stil.*
 import no.nav.veilarbaktivitet.arkivering.etiketter.getArkivEtiketter
 import no.nav.veilarbaktivitet.person.Innsender
 import no.nav.veilarbaktivitet.stilling_fra_nav.CvKanDelesData
 import no.nav.veilarbaktivitet.stilling_fra_nav.StillingFraNavData
 import no.nav.veilarbaktivitet.util.DateUtils.*
+import org.slf4j.LoggerFactory
 import java.time.Duration
+
+private val logger = LoggerFactory.getLogger("no.nav.veilarbaktivitet.arkivering.mapper.AktivitetDtoToArkivPayload")
 
 fun AktivitetData.toArkivPayload(dialogtråd: ArkivDialogtråd?, historikk: Historikk): ArkivAktivitet {
     return ArkivAktivitet(
@@ -92,7 +93,11 @@ fun AktivitetData.toArkivTypeTekst(): String {
     }
 }
 
-fun AktivitetData.beregnVarighet(): String {
+fun AktivitetData.beregnVarighet(): String? {
+    if (fraDato == null || tilDato == null) {
+        logger.warn("Kan ikke beregne varighet for aktivitet id=$id type=$aktivitetType, mangler fraDato=${fraDato == null} tilDato=${tilDato == null}")
+        return null
+    }
     val varighet = Duration.between(dateToZonedDateTime(fraDato), dateToZonedDateTime(tilDato))
     val timer = varighet.toHours()
     val minutter = varighet.toMinutesPart()
