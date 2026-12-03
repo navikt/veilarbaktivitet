@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  
+  <title>Siste aktivitet hendelse 1.0.0 documentation</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="css/tailwind.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/atom-one-dark.min.css" />
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body>
+  <div class="relative md:flex lg:flex xl:flex">
+    
+
+<input id="burger-menu" type="checkbox" />
+<label for="burger-menu" class="shadow">
+  <div class="wrapper">
+    <span></span>
+    <span></span>
+    <span></span>
+  </div>
+</label>
+<div class="sidebar-panel fixed pin-t pin-l pin-b w-64 bg-grey-lighter font-sans pt-8 pr-4 pb-4 pl-4">
+  <div class="sidebar-panel__content">
+    
+    <h1 class="text-2xl font-thin">Siste aktivitet hendelse 1.0.0</h1>
+    
+    <ul class="text-sm mt-10 list-reset mt-2">
+      <li class="mb-3">
+        <a class="js-menu-item text-grey-darkest no-underline" href="#introduction">Introduction</a>
+      </li>
+      
+      <li class="mb-3">
+        <a class="js-menu-item text-grey-darkest no-underline" href="#servers">Servers</a>
+      </li>
+      
+    </ul>
+    
+    <h2 class="text-xs uppercase text-grey mt-10 mb-4 font-thin">Operations</h2>
+    <ul class="text-sm list-reset mt-2">
+      
+
+      <!--Without tags in sidebar-->
+      
+      <li>
+        
+        
+        <a class="js-menu-item flex break-words no-underline text-grey-darkest mt-8 sm:mt-8 md:mt-3"
+          href="#operation-subscribe-siste-aktivitet-hendelse-v1">
+          <span class="bg-green-dark font-bold no-underline text-white uppercase p-1 mr-2 rounded"
+            style="height: 21px;font-size: 11px;" title="Subscribe">Sub</span>
+          
+          <div style="display:inline-block;">
+            
+<span class="string-chunk" style="padding-top: 2px;">siste-aktivitet-hendelse-v1</span>
+
+          </div>
+          
+        </a>
+        
+        </a>
+      </li>
+      
+    </ul>
+    
+    
+  </div>
+</div>
+
+    <div class="content-panel flex-1 leading-loose z-10">
+      <div class="center-block p-8">
+  <a name="introduction"></a>
+  <h1>Siste aktivitet hendelse 1.0.0</h1>
+  <div class="leading-normal mb-4">
+    
+    
+  </div>
+
+  <div class="markdown">
+    <p>Kompaktert topic med en oppsummering per bruker av møter og samtalereferat i aktivitetsplanen.
+«Aktivitet» betyr her at noe har skjedd, ikke alle typer aktiviteter i aktivitetsplanen.
+Topic <code>siste-aktivitet-hendelse-v1</code> i namespace <code>dab</code> (<code>dab.siste-aktivitet-hendelse-v1</code>),
+produsert av veilarbaktivitet. Verdien er JSON (<code>SisteAktivitetDto</code>) eller tombstone, se
+<code>SisteAktivitetHendelse.V1.sisteAktivitet.schema.yml</code>.</p>
+<p><strong>Innhold og utvalg</strong></p>
+<ul>
+<li>Meldingsnøkkel er aktør-id (string) til brukeren.</li>
+<li>Kun aktiviteter av type <code>MOTE</code> og <code>SAMTALEREFERAT</code> som er gjeldende (<code>gjeldende=1</code>), ikke historiske
+(<code>historisk_dato IS NULL</code>) og ikke har status <code>AVBRUTT</code>, regnes med.
+Status <code>FULLFORT</code> utelukker ikke aktiviteten. Kontorsperrede aktiviteter er også med.</li>
+<li><code>sisteSamtalereferat</code>: samtalereferatet med tidligst <code>tidspunkt</code> (fra-dato); null om ingen.
+Merk at dagens implementasjon velger det eldste, til tross for feltnavnet. Det filtreres ikke
+på om tidspunktet er passert eller om referatteksten er publisert.</li>
+<li><code>sisteGjennomforteMote</code>: møtet med senest <code>tidspunkt</code> strengt før tidspunktet oppsummeringen
+beregnes; null om ingen. Dette avgjøres av fra-dato, ikke status <code>FULLFORT</code> eller til-dato.
+Et møte som har startet, men ennå ikke er ferdig, kan derfor være med her.</li>
+<li><code>nestePlanlagteMote</code>: møtet med tidligst <code>tidspunkt</code> strengt etter tidspunktet oppsummeringen
+beregnes; null om ingen. Et møte med fra-dato nøyaktig lik beregningstidspunktet velges
+ikke i noen av de to møtefeltene.</li>
+<li><code>tidspunkt</code> er fra-dato på aktiviteten, ISO-8601 (<code>ZonedDateTime</code>) i tidssone Europe/Oslo med
+numerisk tidssone-offset. <code>id</code> er unik aktivitets-id (int64).</li>
+<li>Meldingen er et fullstendig snapshot; alle tre felter er med i JSON, <code>null</code> når det ikke
+finnes en verdi. Konsumenter skal erstatte tidligere oppsummering, ikke slå sammen feltene.</li>
+</ul>
+<p><strong>Når publiseres en oppsummering?</strong></p>
+<p>Oppsummeringen beregnes på nytt for alle brukerens kvalifiserende aktiviteter når:</p>
+<ul>
+<li>Et møte eller samtalereferat opprettes.</li>
+<li>Et møte eller samtalereferat oppdateres gjennom den generelle aktivitetsoppdateringen.
+Dette kan sende en ny melding selv om oppsummeringens tidspunkt og id-er er uendret.</li>
+<li>Tid, sted eller kanal endres på et avtalt møte, inkludert endring av til-dato.</li>
+<li>Status settes til <code>AVBRUTT</code> på et møte eller samtalereferat. Andre rene statusendringer
+utløser ikke oppsummering.</li>
+<li>En KVP-periode avsluttes og minst ett møte eller samtalereferat avbrytes som følge av dette.
+Oppsummeringen beregnes etter at alle berørte aktiviteter er oppdatert.</li>
+</ul>
+<p>Referatendringer (oppretting, redigering eller publisering av referattekst) og detaljendringer
+på avtalte møter (f.eks. deltakere og forberedelser) utløser oppsummering når møtets til-dato
+er passert. Cron-jobben beregner også oppsummeringen på nytt for indekserte planlagte møter
+når til-dato er passert eller relevante endringer oppdages. Klassifiseringen som gjennomført
+eller planlagt gjelder beregningstidspunktet, ikke nødvendigvis lesetidspunktet.</p>
+<p><strong>Når publiseres en tombstone?</strong></p>
+<ul>
+<li>Når en ny beregning ikke finner noen kvalifiserende møter eller samtalereferat, sendes
+en tombstone i stedet for JSON. Dette skjer for eksempel når siste aktivitet avbrytes.</li>
+<li>Ved avsluttet oppfølgingsperiode sendes en tombstone for brukeren, uavhengig av om
+det tidligere er sendt en oppsummering.</li>
+</ul>
+<p>En tombstone er en Kafka-post med samme aktør-id som nøkkel og faktisk null-verdi, ikke
+JSON-strengen <code>&quot;null&quot;</code> eller et objekt med null-felter. Konsumenter skal slette lagret
+oppsummering for nøkkelen.</p>
+<p><strong>Levering</strong></p>
+<p>Topicet har <code>cleanup.policy=compact</code>. Meldinger lagres i en transaksjonell outbox og sendes
+etter commit. En periodisk jobb forsøker usendte meldinger på nytt hvert minutt.
+Leveringen er at-least-once; konsumenter må tåle duplikater.</p>
+
+  </div>
+
+
+  <div class="leading-normal mb-4">
+    
+      
+      Contact link: <a class="border border-solid border-purple-lighter hover:bg-purple-lighter hover:text-purple-dark font-bold no-underline text-purple text-xs uppercase rounded mr-2 px-3 py-1"
+        href="https://nav-it.slack.com/archives/C04HS60F283" target="_blank">Team Dab</a>
+      
+      
+    
+  </div>
+</div>
+
+
+
+
+
+<a name="operations"></a>
+<h2 class="mb-4 ml-8">Operations</h2>
+
+
+  <div class="responsive-container">
+    
+  </div>
+  <div class="responsive-container">
+    
+      
+
+<a name="operation-subscribe-siste-aktivitet-hendelse-v1"></a>
+<div class="center-block p-8">
+  <div class="operation pt-8 pb-8">
+    <h3 class="font-mono text-base">
+      
+      
+      <span class="font-mono border border-green-dark text-green-dark uppercase p-1 rounded"
+        title="Subscribe">Sub</span>
+      
+      
+<span class="string-chunk" >siste-aktivitet-hendelse-v1</span>
+
+    </h3>
+
+    <div class="mt-4 mb-4 markdown"><p>Kompaktert topic med siste aktivitet per bruker. Konsumenter mottar for hver meldingsnøkkel
+(aktør-id) et fullstendig snapshot av brukerens gjeldende møter og samtalereferat, eller tombstone.</p>
+</div>
+
+    <p class="text-grey text-sm"></p>
+    <div class="mt-4 mb-4 markdown"></div>
+
+
+
+    
+
+
+    
+    <p>Accepts the following message:</p>
+    
+
+<div class="bg-grey-lighter rounded p-4 mt-2">
+  <div class="text-sm text-grey-darker mb-2">
+    
+    
+      Siste aktivitet
+      
+        <span class="border text-orange rounded text-xs ml-3 py-0 px-2">sisteAktivitet</span>
+      
+    
+  </div>
+  <p class="text-grey-dark text-sm">Fullstendig oppsummering av brukerens gjeldende møter og samtalereferat</p>
+  
+  
+
+<div class="mt-4">
+  
+</div>
+
+
+
+
+  <div class="mt-4 mb-4 markdown"><p>JSON med feltene <code>sisteSamtalereferat</code>, <code>sisteGjennomforteMote</code> og <code>nestePlanlagteMote</code>.
+En Kafka-tombstone (null verdi på samme meldingsnøkkel) sendes i stedet når brukeren ikke
+har noen gjeldende møter eller samtalereferat, eller når oppfølgingsperioden avsluttes;
+tombstone har ingen payload og er ikke beskrevet av schemaet.</p>
+</div>
+  
+<div>
+  
+
+<div class="bg-grey-lighter  rounded">
+  <div class="is-open">
+    <div class="js-prop cursor-pointer py-2 flex property">
+      <div class="pr-4" style="margin-top:-2px; min-width: 25%;">
+        <span class="text-sm" style="word-break: break-word;">Payload</span>
+        
+        <svg class="expand" version="1.1" viewBox="0 0 24 24" x="0"
+          xmlns="http://www.w3.org/2000/svg" y="0">
+          <polygon points="17.3 8.3 12 13.6 6.7 8.3 5.3 9.7 12 16.4 18.7 9.7 "></polygon>
+        </svg>
+        
+        
+        
+      </div>
+
+      <div>
+        <div class="capitalize text-sm text-teal font-bold">
+          
+object
+          
+          
+          
+          <div class="inline-block">
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+          </div>
+        </div>
+
+        
+          <div class="text-sm markdown"><p>Fullstendig oppsummering av brukerens gjeldende møter og samtalereferat. Meldingen er et komplett
+snapshot - feltene overskrives, ikke slås sammen med tidligere meldinger. En Kafka-tombstone
+(null verdi) betyr at oppsummeringen for meldingsnøkkelen skal slettes.</p>
+</div>
+        
+        
+        
+        
+        
+      </div>
+    </div>
+
+    
+      <div class="children bg-grey-lightest py-4 rounded">
+        
+          
+            
+
+<div class="bg-grey-lightest pl-8 pr-8 rounded">
+  <div class="">
+    <div class="js-prop cursor-pointer py-2 flex property">
+      <div class="pr-4" style="margin-top:-2px; min-width: 25%;">
+        <span class="text-sm" style="word-break: break-word;">sisteSamtalereferat</span>
+        
+        <svg class="expand" version="1.1" viewBox="0 0 24 24" x="0"
+          xmlns="http://www.w3.org/2000/svg" y="0">
+          <polygon points="17.3 8.3 12 13.6 6.7 8.3 5.3 9.7 12 16.4 18.7 9.7 "></polygon>
+        </svg>
+        
+        
+          <div class="text-red-dark text-xs">required</div>
+        
+        
+      </div>
+
+      <div>
+        <div class="capitalize text-sm text-teal font-bold">
+          
+object,null
+          
+          
+          
+          <div class="inline-block">
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+          </div>
+        </div>
+
+        
+          <div class="text-sm markdown"><p>Samtalereferatet med tidligst fra-dato blant gjeldende, ikke historiske og ikke avbrutte
+samtalereferat. Dagens implementasjon velger det eldste, til tross for feltnavnet.
+Verken passert fra-dato eller publisert referattekst er et krav. null om ingen finnes.</p>
+</div>
+        
+        
+        
+        
+        
+      </div>
+    </div>
+
+    
+      <div class="children bg-grey-lighter py-4 rounded">
+        
+          
+            
+
+<div class="bg-grey-lighter pl-8 pr-8 rounded">
+  <div class="">
+    <div class="js-prop cursor-pointer py-2 flex property">
+      <div class="pr-4" style="margin-top:-2px; min-width: 25%;">
+        <span class="text-sm" style="word-break: break-word;">tidspunkt</span>
+        
+        <svg class="expand" version="1.1" viewBox="0 0 24 24" x="0"
+          xmlns="http://www.w3.org/2000/svg" y="0">
+          <polygon points="17.3 8.3 12 13.6 6.7 8.3 5.3 9.7 12 16.4 18.7 9.7 "></polygon>
+        </svg>
+        
+        
+          <div class="text-red-dark text-xs">required</div>
+        
+        
+      </div>
+
+      <div>
+        <div class="capitalize text-sm text-teal font-bold">
+          
+string
+          
+          
+          
+          <div class="inline-block">
+            
+              <span class="bg-yellow-dark font-bold no-underline text-black rounded lowercase ml-2"
+                style="height: 20px;font-size: 11px;padding: 3px;">date-time</span>
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+          </div>
+        </div>
+
+        
+          <div class="text-sm markdown"><p>Fra-dato på aktiviteten i ISO-8601 format (java.time.ZonedDateTime) med numerisk tidssone-offset. Tidspunktet er alltid i tidssonen Europe/Oslo.</p>
+</div>
+        
+        
+        
+        
+        
+          <div class="text-xs">
+            Examples:
+            
+              <span class="border text-orange rounded ml-1 py-0 px-2">"2023-06-15T12:00:00+02:00"</span>
+            
+              <span class="border text-orange rounded ml-1 py-0 px-2">"2023-12-15T12:00:00+01:00"</span>
+            
+          </div>
+        
+      </div>
+    </div>
+
+    
+      <div class="children bg-grey-lightest py-4 rounded">
+        
+          
+        
+
+        
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+      </div>
+    
+  </div>
+</div>
+
+
+          
+            
+
+<div class="bg-grey-lighter pl-8 pr-8 rounded">
+  <div class="">
+    <div class="js-prop cursor-pointer py-2 flex property">
+      <div class="pr-4" style="margin-top:-2px; min-width: 25%;">
+        <span class="text-sm" style="word-break: break-word;">id</span>
+        
+        <svg class="expand" version="1.1" viewBox="0 0 24 24" x="0"
+          xmlns="http://www.w3.org/2000/svg" y="0">
+          <polygon points="17.3 8.3 12 13.6 6.7 8.3 5.3 9.7 12 16.4 18.7 9.7 "></polygon>
+        </svg>
+        
+        
+          <div class="text-red-dark text-xs">required</div>
+        
+        
+      </div>
+
+      <div>
+        <div class="capitalize text-sm text-teal font-bold">
+          
+integer
+          
+          
+          
+          <div class="inline-block">
+            
+              <span class="bg-yellow-dark font-bold no-underline text-black rounded lowercase ml-2"
+                style="height: 20px;font-size: 11px;padding: 3px;">int64</span>
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+          </div>
+        </div>
+
+        
+          <div class="text-sm markdown"><p>Unik id for aktiviteten i veilarbaktivitet.</p>
+</div>
+        
+        
+        
+        
+        
+          <div class="text-xs">
+            Examples:
+            
+              <span class="border text-orange rounded ml-1 py-0 px-2">123456789</span>
+            
+          </div>
+        
+      </div>
+    </div>
+
+    
+      <div class="children bg-grey-lightest py-4 rounded">
+        
+          
+        
+
+        
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+      </div>
+    
+  </div>
+</div>
+
+
+          
+        
+
+        
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+      </div>
+    
+  </div>
+</div>
+
+
+          
+            
+
+<div class="bg-grey-lightest pl-8 pr-8 rounded">
+  <div class="">
+    <div class="js-prop cursor-pointer py-2 flex property">
+      <div class="pr-4" style="margin-top:-2px; min-width: 25%;">
+        <span class="text-sm" style="word-break: break-word;">sisteGjennomforteMote</span>
+        
+        <svg class="expand" version="1.1" viewBox="0 0 24 24" x="0"
+          xmlns="http://www.w3.org/2000/svg" y="0">
+          <polygon points="17.3 8.3 12 13.6 6.7 8.3 5.3 9.7 12 16.4 18.7 9.7 "></polygon>
+        </svg>
+        
+        
+          <div class="text-red-dark text-xs">required</div>
+        
+        
+      </div>
+
+      <div>
+        <div class="capitalize text-sm text-teal font-bold">
+          
+object,null
+          
+          
+          
+          <div class="inline-block">
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+          </div>
+        </div>
+
+        
+          <div class="text-sm markdown"><p>Møtet med senest fra-dato strengt før beregningstidspunktet blant gjeldende, ikke historiske
+og ikke avbrutte møter. Til-dato og status FULLFORT avgjør ikke om møtet regnes som gjennomført.
+null om ingen finnes.</p>
+</div>
+        
+        
+        
+        
+        
+      </div>
+    </div>
+
+    
+      <div class="children bg-grey-lighter py-4 rounded">
+        
+          
+            
+
+<div class="bg-grey-lighter pl-8 pr-8 rounded">
+  <div class="">
+    <div class="js-prop cursor-pointer py-2 flex property">
+      <div class="pr-4" style="margin-top:-2px; min-width: 25%;">
+        <span class="text-sm" style="word-break: break-word;">tidspunkt</span>
+        
+        <svg class="expand" version="1.1" viewBox="0 0 24 24" x="0"
+          xmlns="http://www.w3.org/2000/svg" y="0">
+          <polygon points="17.3 8.3 12 13.6 6.7 8.3 5.3 9.7 12 16.4 18.7 9.7 "></polygon>
+        </svg>
+        
+        
+          <div class="text-red-dark text-xs">required</div>
+        
+        
+      </div>
+
+      <div>
+        <div class="capitalize text-sm text-teal font-bold">
+          
+string
+          
+          
+          
+          <div class="inline-block">
+            
+              <span class="bg-yellow-dark font-bold no-underline text-black rounded lowercase ml-2"
+                style="height: 20px;font-size: 11px;padding: 3px;">date-time</span>
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+          </div>
+        </div>
+
+        
+          <div class="text-sm markdown"><p>Fra-dato på aktiviteten i ISO-8601 format (java.time.ZonedDateTime) med numerisk tidssone-offset. Tidspunktet er alltid i tidssonen Europe/Oslo.</p>
+</div>
+        
+        
+        
+        
+        
+          <div class="text-xs">
+            Examples:
+            
+              <span class="border text-orange rounded ml-1 py-0 px-2">"2023-06-15T12:00:00+02:00"</span>
+            
+              <span class="border text-orange rounded ml-1 py-0 px-2">"2023-12-15T12:00:00+01:00"</span>
+            
+          </div>
+        
+      </div>
+    </div>
+
+    
+      <div class="children bg-grey-lightest py-4 rounded">
+        
+          
+        
+
+        
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+      </div>
+    
+  </div>
+</div>
+
+
+          
+            
+
+<div class="bg-grey-lighter pl-8 pr-8 rounded">
+  <div class="">
+    <div class="js-prop cursor-pointer py-2 flex property">
+      <div class="pr-4" style="margin-top:-2px; min-width: 25%;">
+        <span class="text-sm" style="word-break: break-word;">id</span>
+        
+        <svg class="expand" version="1.1" viewBox="0 0 24 24" x="0"
+          xmlns="http://www.w3.org/2000/svg" y="0">
+          <polygon points="17.3 8.3 12 13.6 6.7 8.3 5.3 9.7 12 16.4 18.7 9.7 "></polygon>
+        </svg>
+        
+        
+          <div class="text-red-dark text-xs">required</div>
+        
+        
+      </div>
+
+      <div>
+        <div class="capitalize text-sm text-teal font-bold">
+          
+integer
+          
+          
+          
+          <div class="inline-block">
+            
+              <span class="bg-yellow-dark font-bold no-underline text-black rounded lowercase ml-2"
+                style="height: 20px;font-size: 11px;padding: 3px;">int64</span>
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+          </div>
+        </div>
+
+        
+          <div class="text-sm markdown"><p>Unik id for aktiviteten i veilarbaktivitet.</p>
+</div>
+        
+        
+        
+        
+        
+          <div class="text-xs">
+            Examples:
+            
+              <span class="border text-orange rounded ml-1 py-0 px-2">123456789</span>
+            
+          </div>
+        
+      </div>
+    </div>
+
+    
+      <div class="children bg-grey-lightest py-4 rounded">
+        
+          
+        
+
+        
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+      </div>
+    
+  </div>
+</div>
+
+
+          
+        
+
+        
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+      </div>
+    
+  </div>
+</div>
+
+
+          
+            
+
+<div class="bg-grey-lightest pl-8 pr-8 rounded">
+  <div class="">
+    <div class="js-prop cursor-pointer py-2 flex property">
+      <div class="pr-4" style="margin-top:-2px; min-width: 25%;">
+        <span class="text-sm" style="word-break: break-word;">nestePlanlagteMote</span>
+        
+        <svg class="expand" version="1.1" viewBox="0 0 24 24" x="0"
+          xmlns="http://www.w3.org/2000/svg" y="0">
+          <polygon points="17.3 8.3 12 13.6 6.7 8.3 5.3 9.7 12 16.4 18.7 9.7 "></polygon>
+        </svg>
+        
+        
+          <div class="text-red-dark text-xs">required</div>
+        
+        
+      </div>
+
+      <div>
+        <div class="capitalize text-sm text-teal font-bold">
+          
+object,null
+          
+          
+          
+          <div class="inline-block">
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+          </div>
+        </div>
+
+        
+          <div class="text-sm markdown"><p>Møtet med tidligst fra-dato blant gjeldende, ikke historiske og ikke avbrutte møter som ikke
+regnes som gjennomført. Pågående møter er med til til-dato er passert eller status er FULLFORT.
+null om ingen finnes. Planlagte møter behandles også av en cron-jobb når tiden går.</p>
+</div>
+        
+        
+        
+        
+        
+      </div>
+    </div>
+
+    
+      <div class="children bg-grey-lighter py-4 rounded">
+        
+          
+            
+
+<div class="bg-grey-lighter pl-8 pr-8 rounded">
+  <div class="">
+    <div class="js-prop cursor-pointer py-2 flex property">
+      <div class="pr-4" style="margin-top:-2px; min-width: 25%;">
+        <span class="text-sm" style="word-break: break-word;">tidspunkt</span>
+        
+        <svg class="expand" version="1.1" viewBox="0 0 24 24" x="0"
+          xmlns="http://www.w3.org/2000/svg" y="0">
+          <polygon points="17.3 8.3 12 13.6 6.7 8.3 5.3 9.7 12 16.4 18.7 9.7 "></polygon>
+        </svg>
+        
+        
+          <div class="text-red-dark text-xs">required</div>
+        
+        
+      </div>
+
+      <div>
+        <div class="capitalize text-sm text-teal font-bold">
+          
+string
+          
+          
+          
+          <div class="inline-block">
+            
+              <span class="bg-yellow-dark font-bold no-underline text-black rounded lowercase ml-2"
+                style="height: 20px;font-size: 11px;padding: 3px;">date-time</span>
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+          </div>
+        </div>
+
+        
+          <div class="text-sm markdown"><p>Fra-dato på aktiviteten i ISO-8601 format (java.time.ZonedDateTime) med numerisk tidssone-offset. Tidspunktet er alltid i tidssonen Europe/Oslo.</p>
+</div>
+        
+        
+        
+        
+        
+          <div class="text-xs">
+            Examples:
+            
+              <span class="border text-orange rounded ml-1 py-0 px-2">"2023-06-15T12:00:00+02:00"</span>
+            
+              <span class="border text-orange rounded ml-1 py-0 px-2">"2023-12-15T12:00:00+01:00"</span>
+            
+          </div>
+        
+      </div>
+    </div>
+
+    
+      <div class="children bg-grey-lightest py-4 rounded">
+        
+          
+        
+
+        
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+      </div>
+    
+  </div>
+</div>
+
+
+          
+            
+
+<div class="bg-grey-lighter pl-8 pr-8 rounded">
+  <div class="">
+    <div class="js-prop cursor-pointer py-2 flex property">
+      <div class="pr-4" style="margin-top:-2px; min-width: 25%;">
+        <span class="text-sm" style="word-break: break-word;">id</span>
+        
+        <svg class="expand" version="1.1" viewBox="0 0 24 24" x="0"
+          xmlns="http://www.w3.org/2000/svg" y="0">
+          <polygon points="17.3 8.3 12 13.6 6.7 8.3 5.3 9.7 12 16.4 18.7 9.7 "></polygon>
+        </svg>
+        
+        
+          <div class="text-red-dark text-xs">required</div>
+        
+        
+      </div>
+
+      <div>
+        <div class="capitalize text-sm text-teal font-bold">
+          
+integer
+          
+          
+          
+          <div class="inline-block">
+            
+              <span class="bg-yellow-dark font-bold no-underline text-black rounded lowercase ml-2"
+                style="height: 20px;font-size: 11px;padding: 3px;">int64</span>
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+          </div>
+        </div>
+
+        
+          <div class="text-sm markdown"><p>Unik id for aktiviteten i veilarbaktivitet.</p>
+</div>
+        
+        
+        
+        
+        
+          <div class="text-xs">
+            Examples:
+            
+              <span class="border text-orange rounded ml-1 py-0 px-2">123456789</span>
+            
+          </div>
+        
+      </div>
+    </div>
+
+    
+      <div class="children bg-grey-lightest py-4 rounded">
+        
+          
+        
+
+        
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+      </div>
+    
+  </div>
+</div>
+
+
+          
+        
+
+        
+        
+
+        
+
+        
+
+        
+
+        
+
+        
+      </div>
+    
+  </div>
+</div>
+
+
+          
+        
+
+        
+        
+
+        
+
+        
+          
+            <p class="pl-6 mb-2 mt-4 text-xs text-grey-darker">Additional properties are <strong>NOT</strong> allowed.</p>
+          
+        
+
+        
+
+        
+
+        
+      </div>
+    
+  </div>
+</div>
+
+
+</div>
+
+  
+</div>
+
+
+    
+
+    
+
+<div class="mt-4">
+  
+</div>
+
+
+
+  </div>
+</div>
+
+<div class="right-block p-8">
+  <h4 class="text-lg text-white mb-4">Examples</h4>
+
+  
+  
+
+<form>
+  <input type="radio" checked id="example-payload-siste-aktivitet-hendelse-v1-sisteAktivitet" name="tab" class="examples-payload-tab hidden" />
+  <label for="example-payload-siste-aktivitet-hendelse-v1-sisteAktivitet" class="py-1 px-2 mr-2 mb-4 text-grey-lightest text-sm border rounded focus:outline-none cursor-pointer text-grey-lightest" >Payload</label>
+
+  <input type="radio" id="example-headers-siste-aktivitet-hendelse-v1-sisteAktivitet" name="tab" class="examples-headers-tab hidden" disabled />
+  <label for="example-headers-siste-aktivitet-hendelse-v1-sisteAktivitet"
+      class="py-1 px-2 mr-2 mb-4 text-sm border rounded focus:outline-none cursor-pointer text-grey-dark border-grey-dark opacity-25" title="This message does not have headers">Headers</label>
+
+  <div class="payload-examples mt-4">
+    
+      
+        <h6 class="text-xs font-bold text-grey-darker">Example #1</h6>
+        <pre class="hljs mb-4 border border-grey-darkest rounded"><code>{
+  "sisteSamtalereferat": {
+    "tidspunkt": "2023-12-15T00:00:00+01:00",
+    "id": 123456791
+  },
+  "sisteGjennomforteMote": {
+    "tidspunkt": "2023-11-20T09:00:00+01:00",
+    "id": 123456789
+  },
+  "nestePlanlagteMote": {
+    "tidspunkt": "2023-12-18T13:00:00+01:00",
+    "id": 123456790
+  }
+}</code></pre>
+      
+        <h6 class="text-xs font-bold text-grey-darker">Example #2</h6>
+        <pre class="hljs mb-4 border border-grey-darkest rounded"><code>{
+  "sisteSamtalereferat": null,
+  "sisteGjennomforteMote": null,
+  "nestePlanlagteMote": {
+    "tidspunkt": "2023-12-18T13:00:00+01:00",
+    "id": 123456790
+  }
+}</code></pre>
+      
+    
+  </div>
+
+  <div class="headers-examples mt-4">
+    
+  </div>
+</form>
+
+
+  
+</div>
+
+
+
+    
+  </div>
+
+
+
+
+    </div>
+    <div class="examples-panel absolute pin-t pin-r pin-b"></div>
+  </div>
+  <script src="js/highlight.min.js" type="application/javascript"></script>
+  <script src="js/main.js" type="application/javascript"></script>
+</body>
+</html>
