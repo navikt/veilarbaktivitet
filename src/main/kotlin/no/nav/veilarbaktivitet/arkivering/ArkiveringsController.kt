@@ -71,10 +71,21 @@ class ArkiveringsController(
     fun forhaandsvisAktivitetsplanOgDialog(@RequestParam("oppfolgingsperiodeId") oppfølgingsperiodeId: UUID, @RequestBody forhaandsvisningInboundDto: ForhaandsvisningInboundDTO): ForhaandsvisningOutboundDTO {
         if(!authService.erInternBruker()) throw ResponseStatusException(HttpStatus.FORBIDDEN)
         val dataHentet = ZonedDateTime.now()
-        val pdfPayload = pdfPayloadService.lagPdfPayloadForForhåndsvisning(userInContext.eksternBruker, oppfølgingsperiodeId, EnhetId.of(forhaandsvisningInboundDto.journalførendeEnhetId))
 
-        val timedForhaandsvisningResultat = measureTimedValue {
-            orkivarClient.hentPdfForForhaandsvisning(pdfPayload)
+        val pdfPayload = try {
+            pdfPayloadService.lagPdfPayloadForForhåndsvisning(userInContext.eksternBruker, oppfølgingsperiodeId, EnhetId.of(forhaandsvisningInboundDto.journalførendeEnhetId))
+        } catch (e: Exception) {
+            logger.error("Feil ved opprettelse av PDF-payload", e)
+            throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Feil ved opprettelse av PDF-payload")
+        }
+
+        val timedForhaandsvisningResultat = try {
+            measureTimedValue {
+                orkivarClient.hentPdfForForhaandsvisning(pdfPayload)
+            }
+        } catch (e: Exception) {
+            logger.error("Feil ved forhåndsvisning av PDF", e)
+            throw ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Feil ved forhåndsvisning av PDF")
         }
         logger.info("Henting av PDF tok ${timedForhaandsvisningResultat.duration.inWholeMilliseconds} ms")
         val forhaandsvisningResultat = timedForhaandsvisningResultat.value

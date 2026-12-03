@@ -17,11 +17,12 @@ info:
     - `sisteSamtalereferat`: samtalereferatet med tidligst `tidspunkt` (fra-dato); null om ingen.
       Merk at dagens implementasjon velger det eldste, til tross for feltnavnet. Det filtreres ikke
       på om tidspunktet er passert eller om referatteksten er publisert.
-    - `sisteGjennomforteMote`: møtet med senest `tidspunkt` (fra-dato) blant møter med til-dato
-      strengt før beregningstidspunktet eller status `FULLFORT`; null om ingen.
-    - `nestePlanlagteMote`: møtet med tidligst `tidspunkt` (fra-dato) blant møter som ikke regnes
-      som gjennomført; null om ingen. Pågående møter er med til til-dato er passert eller status
-      er `FULLFORT`. Ved til-dato nøyaktig lik beregningstidspunktet er møtet fortsatt planlagt.
+    - `sisteGjennomforteMote`: møtet med senest `tidspunkt` strengt før tidspunktet oppsummeringen
+      beregnes; null om ingen. Dette avgjøres av fra-dato, ikke status `FULLFORT` eller til-dato.
+      Et møte som har startet, men ennå ikke er ferdig, kan derfor være med her.
+    - `nestePlanlagteMote`: møtet med tidligst `tidspunkt` strengt etter tidspunktet oppsummeringen
+      beregnes; null om ingen. Et møte med fra-dato nøyaktig lik beregningstidspunktet velges
+      ikke i noen av de to møtefeltene.
     - `tidspunkt` er fra-dato på aktiviteten, ISO-8601 (`ZonedDateTime`) i tidssone Europe/Oslo med
       numerisk tidssone-offset. `id` er unik aktivitets-id (int64).
     - Meldingen er et fullstendig snapshot; alle tre felter er med i JSON, `null` når det ikke
@@ -35,8 +36,8 @@ info:
     - Et møte eller samtalereferat oppdateres gjennom den generelle aktivitetsoppdateringen.
       Dette kan sende en ny melding selv om oppsummeringens tidspunkt og id-er er uendret.
     - Tid, sted eller kanal endres på et avtalt møte, inkludert endring av til-dato.
-    - Status settes til `AVBRUTT` eller `FULLFORT` på et møte eller samtalereferat.
-      Statusendringer på møter med passert til-dato utløser også oppsummering.
+    - Status settes til `AVBRUTT` på et møte eller samtalereferat. Andre rene statusendringer
+      utløser ikke oppsummering.
     - En KVP-periode avsluttes og minst ett møte eller samtalereferat avbrytes som følge av dette.
       Oppsummeringen beregnes etter at alle berørte aktiviteter er oppdatert.
 
