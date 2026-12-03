@@ -23,9 +23,9 @@ class PlanlagtMoteServiceTest {
     @Test
     fun `moter uten kontorsperre krever ikke enhetssjekk`() {
         val mote = PlanlagtMote(1L, fraDato)
-        whenever(dao.hentPlanlagteMoter(eq(aktorId), any())).thenReturn(listOf(mote))
+        whenever(dao.hentPlanlagteMoterOgReferater(eq(aktorId))).thenReturn(listOf(mote))
 
-        val resultat = service.hentPlanlagteMoterPersonHarTilgangTil(aktorId) {
+        val resultat = service.hentPlanlagteKvpMoterOgReferaterPersonHarTilgangTil(aktorId) {
             error("Skal ikke sjekke enhetstilgang for et mote uten kontorsperre")
         }
 
@@ -40,36 +40,36 @@ class PlanlagtMoteServiceTest {
         val ogsaSkjult = PlanlagtMote(2L, Date(fraDato.time + 60_000), utenTilgang)
         val synlig = PlanlagtMote(3L, Date(fraDato.time + 120_000), medTilgang)
         val senere = PlanlagtMote(4L, Date(fraDato.time + 180_000))
-        whenever(dao.hentPlanlagteMoter(eq(aktorId), any()))
+        whenever(dao.hentPlanlagteMoterOgReferater(eq(aktorId)))
             .thenReturn(listOf(skjult, ogsaSkjult, synlig, senere))
         val sjekkedeEnheter = mutableListOf<EnhetId>()
 
-        val resultat = service.hentPlanlagteMoterPersonHarTilgangTil(aktorId) {
+        val resultat = service.hentPlanlagteKvpMoterOgReferaterPersonHarTilgangTil(aktorId) {
             sjekkedeEnheter.add(it)
             it == medTilgang
         }
 
         assertThat(resultat).contains(synlig)
         assertThat(sjekkedeEnheter).containsExactly(utenTilgang, medTilgang)
-        verify(dao).hentPlanlagteMoter(eq(aktorId), any())
+        verify(dao).hentPlanlagteMoterOgReferater(eq(aktorId))
         verifyNoMoreInteractions(dao)
     }
 
     @Test
     fun `returnerer tomt nar ingen moter er synlige for person pga kontorsperre`() {
         val mote = PlanlagtMote(1L, fraDato, EnhetId.of("1234"))
-        whenever(dao.hentPlanlagteMoter(eq(aktorId), any())).thenReturn(listOf(mote))
+        whenever(dao.hentPlanlagteMoterOgReferater(eq(aktorId))).thenReturn(listOf(mote))
 
-        val resultat = service.hentPlanlagteMoterPersonHarTilgangTil(aktorId) { false }
+        val resultat = service.hentPlanlagteKvpMoterOgReferaterPersonHarTilgangTil(aktorId) { false }
 
         assertThat(resultat).isEmpty()
     }
 
     @Test
     fun `returnerer tomt nar bruker ikke har planlagte moter`() {
-        whenever(dao.hentPlanlagteMoter(eq(aktorId), any())).thenReturn(emptyList())
+        whenever(dao.hentPlanlagteMoterOgReferater(eq(aktorId))).thenReturn(emptyList())
 
-        val resultat = service.hentPlanlagteMoterPersonHarTilgangTil(aktorId) {
+        val resultat = service.hentPlanlagteKvpMoterOgReferaterPersonHarTilgangTil(aktorId) {
             error("Skal ikke sjekke enhetstilgang nar det ikke finnes moter")
         }
 

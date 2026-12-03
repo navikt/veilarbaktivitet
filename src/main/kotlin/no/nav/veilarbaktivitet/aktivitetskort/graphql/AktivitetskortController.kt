@@ -100,11 +100,11 @@ class AktivitetskortController(
     }
 
     @QueryMapping
-    fun planlagteMoter(@Argument fnr: String): List<PlanlagtMoteDto> {
+    fun planlagteKvpMoterOgReferater(@Argument fnr: String): List<PlanlagtMoteDto> {
         val eksternBrukerId = getContextUserIdent(fnr)
         authService.sjekkTilgangTilPerson(eksternBrukerId.otherFnr(), TilgangsType.LESE)
         val aktorId = aktorOppslagClient.hentAktorId(eksternBrukerId.otherFnr())
-        return aktivitetService.hentPlanlagteMoterPersonHarTilgangTil(
+        return aktivitetService.hentPlanlagteKvpMoterOgReferaterPersonHarTilgangTil(
             Person.AktorId(aktorId.get()),
             { authService.harTilgangTilEnhet(it) })
             .map { PlanlagtMoteDto(it.id.toString(), it.fraDato.toInstant().atZone(ZoneOffset.UTC)) }

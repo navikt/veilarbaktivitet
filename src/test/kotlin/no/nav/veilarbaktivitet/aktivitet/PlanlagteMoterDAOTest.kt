@@ -23,7 +23,7 @@ class PlanlagteMoterDAOTest {
     private val aktorId = nyAktorId()
     private val tidspunkt = Date.from(Instant.parse("2026-01-01T12:00:00Z"))
 
-    fun mote(fraDatoIMinutterFraNå: Int?,
+    fun mote(fraDatoIMinutterFraNå: Int,
              historiskTidspunkt: Date? = null,
              status: AktivitetStatus = AktivitetStatus.PLANLAGT,
              aktorId: Person.AktorId = this.aktorId): AktivitetData {
@@ -31,54 +31,77 @@ class PlanlagteMoterDAOTest {
             .withAktorId(aktorId)
             .withStatus(status)
             .withHistoriskDato(historiskTidspunkt)
-            .withFraDato(fraDatoIMinutterFraNå?.let { Date(tidspunkt.time + it * 60_000) })
+            .withFraDato(Date(tidspunkt.time + fraDatoIMinutterFraNå * 60_000))
     }
 
     @ParameterizedTest
     @EnumSource(AktivitetStatus::class)
-    fun `bare moter i en ikke-ferdig status teller som planlagt`(status: AktivitetStatus) {
-        val mote = dao.opprettNyAktivitet(
-            AktivitetDataTestBuilder.nyMoteAktivitet()
-                .withAktorId(aktorId)
-                .withFraDato(Date(tidspunkt.time + 60_000))
-                .withStatus(status)
-        )
+    fun `bare moter og samtalereferater i en ikke-ferdig status teller som planlagt`(status: AktivitetStatus) {
+        val aktiviteter = listOf(
+            AktivitetDataTestBuilder.nyMoteAktivitet(),
+            AktivitetDataTestBuilder.nySamtaleReferat(),
+            AktivitetDataTestBuilder.nyMoteAktivitet(),
+            AktivitetDataTestBuilder.nySamtaleReferat(),
+        ).mapIndexed { index, aktivitet ->
+            dao.opprettNyAktivitet(
+                aktivitet
+                    .withAktorId(aktorId)
+                    .withFraDato(Date(tidspunkt.time + (index + 1) * 60_000))
+                    .withStatus(status)
+            )
+        }
 
-        val resultat = planlagteMoterDAO.hentPlanlagteMoter(aktorId, tidspunkt)
+        val resultat = planlagteMoterDAO.hentPlanlagteMoterOgReferater(aktorId)
 
         if (status == AktivitetStatus.FULLFORT || status == AktivitetStatus.AVBRUTT) {
             assertThat(resultat).isEmpty()
         } else {
-            assertThat(resultat).containsExactly(PlanlagtMote(mote.id, mote.fraDato))
+            assertThat(resultat).containsExactlyElementsOf(
+                aktiviteter.map { PlanlagtMote(it.id, it.fraDato) }
+            )
         }
     }
 
     @Test
-    fun `henter bare gjeldende fremtidige uferdige moter for riktig bruker`() {
-        dao.opprettNyAktivitet(mote(-1))
-        dao.opprettNyAktivitet(mote(0))
-        dao.opprettNyAktivitet(mote(null))
-        dao.opprettNyAktivitet(mote(1, historiskTidspunkt = tidspunkt))
-        dao.opprettNyAktivitet(mote(1, status = AktivitetStatus.FULLFORT))
-        dao.opprettNyAktivitet(mote(1, status = AktivitetStatus.AVBRUTT))
-        dao.opprettNyAktivitet(mote(1, aktorId = nyAktorId()))
-        dao.opprettNyAktivitet(
-            AktivitetDataTestBuilder.nySamtaleReferat().withAktorId(aktorId).withFraDato(mote(1).fraDato)
-        )
-        val avbrutt = dao.opprettNyAktivitet(mote(1))
-        dao.oppdaterAktivitet(avbrutt.withStatus(AktivitetStatus.AVBRUTT))
-        val flyttet = dao.opprettNyAktivitet(mote(1))
-        val flyttetMote = dao.oppdaterAktivitet(flyttet.withFraDato(mote(10).fraDato))
-        val senere = dao.opprettNyAktivitet(mote(5))
-        val neste = dao.opprettNyAktivitet(mote(2).withStatus(AktivitetStatus.GJENNOMFORES))
+    fun `henter bare gjeldende ikke-historiske moter og referater for riktig bruker`() {
+        val forventedeAktiviteter = listOf(
+            AktivitetDataTestBuilder.nyMoteAktivitet(),
+            AktivitetDataTestBuilder.nySamtaleReferat(),
+        ).flatMap { aktivitet ->
+            val planlagt = aktivitet
+                .withAktorId(aktorId)
+                .withStatus(AktivitetStatus.PLANLAGT)
+                .withFraDato(mote(1).fraDato)
 
-        assertThat(planlagteMoterDAO.hentPlanlagteMoter(aktorId, tidspunkt))
-            .containsExactly(
-                PlanlagtMote(neste.id, neste.fraDato),
-                PlanlagtMote(senere.id, senere.fraDato),
-                PlanlagtMote(flyttetMote.id, flyttetMote.fraDato),
+            dao.opprettNyAktivitet(planlagt.withHistoriskDato(tidspunkt))
+            dao.opprettNyAktivitet(planlagt.withAktorId(nyAktorId()))
+
+            val avbrutt = dao.opprettNyAktivitet(planlagt)
+            dao.oppdaterAktivitet(avbrutt.withStatus(AktivitetStatus.AVBRUTT))
+
+            val flyttet = dao.opprettNyAktivitet(planlagt)
+            val flyttetAktivitet = dao.oppdaterAktivitet(flyttet.withFraDato(mote(10).fraDato))
+            val tidligere = dao.opprettNyAktivitet(planlagt.withFraDato(mote(-1).fraDato))
+            val samtidig = dao.opprettNyAktivitet(planlagt.withFraDato(tidspunkt))
+            val senere = dao.opprettNyAktivitet(
+                planlagt.withFraDato(mote(5).fraDato).withStatus(AktivitetStatus.GJENNOMFORES)
             )
-        assertThat(planlagteMoterDAO.hentPlanlagteMoter(nyAktorId(), tidspunkt))
+
+            listOf(tidligere, samtidig, senere, flyttetAktivitet)
+        }.sortedWith(compareBy({ it.fraDato }, { it.id }))
+
+        dao.opprettNyAktivitet(
+            AktivitetDataTestBuilder.nyEgenaktivitet()
+                .withAktorId(aktorId)
+                .withStatus(AktivitetStatus.PLANLAGT)
+                .withFraDato(tidspunkt)
+        )
+
+        assertThat(planlagteMoterDAO.hentPlanlagteMoterOgReferater(aktorId))
+            .containsExactlyElementsOf(
+                forventedeAktiviteter.map { PlanlagtMote(it.id, it.fraDato) }
+            )
+        assertThat(planlagteMoterDAO.hentPlanlagteMoterOgReferater(nyAktorId()))
             .isEmpty()
     }
 
@@ -102,11 +125,11 @@ class PlanlagteMoterDAOTest {
                 .withFraDato(Date(tidspunkt.time + 120_000))
         )
 
-        assertThat(planlagteMoterDAO.hentPlanlagteMoter(aktorId, tidspunkt))
+        assertThat(planlagteMoterDAO.hentPlanlagteMoterOgReferater(aktorId))
             .containsExactly(
                 PlanlagtMote(skjult.id, skjult.fraDato, "1234"),
                 PlanlagtMote(ogsaSkjult.id, ogsaSkjult.fraDato, "1234"),
-                PlanlagtMote(synlig.id, synlig.fraDato),
+                PlanlagtMote(synlig.id, synlig.fraDato, ),
             )
     }
 
@@ -118,7 +141,7 @@ class PlanlagteMoterDAOTest {
         val forste = dao.opprettNyAktivitet(mote)
         val andre = dao.opprettNyAktivitet(mote)
 
-        assertThat(planlagteMoterDAO.hentPlanlagteMoter(aktorId, tidspunkt))
+        assertThat(planlagteMoterDAO.hentPlanlagteMoterOgReferater(aktorId))
             .containsExactly(
                 PlanlagtMote(forste.id, forste.fraDato),
                 PlanlagtMote(andre.id, andre.fraDato),

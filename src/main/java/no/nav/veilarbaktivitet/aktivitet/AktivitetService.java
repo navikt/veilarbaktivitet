@@ -45,15 +45,14 @@ public class AktivitetService {
     private final OversiktenService oversiktenService;
     private final PlanlagteMoterDAO planlagteMoterDAO;
 
-    public List<PlanlagtMote> hentPlanlagteMoterPersonHarTilgangTil(
+    public List<PlanlagtMote> hentPlanlagteKvpMoterOgReferaterPersonHarTilgangTil(
             Person.AktorId aktorId, Predicate<EnhetId> harTilgangTilEnhet) {
         // Cache oppslag på enheter hvis det skulle være flere forskjellige, mulig det finnes cache in AuthService via poao-tilgang bibloteket
         Map<EnhetId, Boolean> enheterMedTilgang = new HashMap<>();
-        return planlagteMoterDAO.hentPlanlagteMoter(aktorId, new Date()).stream()
-                .filter(mote -> {
-                    var enhet = mote.getKontorsperreEnhetId();
-                    return enhet == null || enheterMedTilgang.computeIfAbsent(enhet, harTilgangTilEnhet::test);
-                })
+        return planlagteMoterDAO.hentPlanlagteMoterOgReferater(aktorId).stream()
+                .filter(mote -> mote.getKontorsperreEnhetId() != null)
+                .filter(mote -> enheterMedTilgang.computeIfAbsent(
+                        mote.getKontorsperreEnhetId(), harTilgangTilEnhet::test))
                 .toList();
     }
 
