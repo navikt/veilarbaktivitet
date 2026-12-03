@@ -34,6 +34,17 @@ class LestAktivitetDtoArkivPayloadTest {
     }
 
     @Test
+    fun `Møte uten fraDato eller tilDato skal ikke feile`() {
+        val utenFraDato = AktivitetDataTestBuilder.nyMoteAktivitet().withFraDato(null)
+            .toArkivPayload(null, Historikk(emptyList()))
+        val utenTilDato = AktivitetDataTestBuilder.nyMoteAktivitet().withTilDato(null)
+            .toArkivPayload(null, Historikk(emptyList()))
+
+        assertThat(utenFraDato.detaljer.find { it.tittel == "Varighet" }?.tekst).isNull()
+        assertThat(utenTilDato.detaljer.find { it.tittel == "Varighet" }?.tekst).isNull()
+    }
+
+    @Test
     fun `For møtekort skal også deltakere mappes`() {
         val møtedata = AktivitetTypeDataTestBuilder.moteData().withMotedeltakere(
             listOf(

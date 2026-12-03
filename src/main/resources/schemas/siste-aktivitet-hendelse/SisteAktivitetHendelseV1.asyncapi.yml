@@ -41,10 +41,11 @@ info:
     - En KVP-periode avsluttes og minst ett møte eller samtalereferat avbrytes som følge av dette.
       Oppsummeringen beregnes etter at alle berørte aktiviteter er oppdatert.
 
-    Rene referatendringer (oppretting, redigering eller publisering av referattekst) og rene
-    detaljendringer på avtalte møter (f.eks. deltakere og forberedelser) utløser ikke oppsummering.
-    Det finnes ingen tidsstyrt oppdatering når et møtetidspunkt passeres. Klassifiseringen som
-    gjennomført eller planlagt gjelder derfor beregningstidspunktet, ikke nødvendigvis lesetidspunktet.
+    Referatendringer (oppretting, redigering eller publisering av referattekst) og detaljendringer
+    på avtalte møter (f.eks. deltakere og forberedelser) utløser oppsummering når møtets til-dato
+    er passert. Cron-jobben beregner også oppsummeringen på nytt for indekserte planlagte møter
+    når til-dato er passert eller relevante endringer oppdages. Klassifiseringen som gjennomført
+    eller planlagt gjelder beregningstidspunktet, ikke nødvendigvis lesetidspunktet.
 
     **Når publiseres en tombstone?**
 
