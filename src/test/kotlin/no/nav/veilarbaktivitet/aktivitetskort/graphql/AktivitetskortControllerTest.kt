@@ -6,6 +6,7 @@ import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus
 import no.nav.veilarbaktivitet.aktivitet.domain.Motedeltaker
 import no.nav.veilarbaktivitet.aktivitet.domain.MotedeltakerRolle
 import no.nav.veilarbaktivitet.aktivitet.dto.AktivitetTypeDTO
+import no.nav.veilarbaktivitet.aktivitet.dto.PlanlagtMoteDto
 import no.nav.veilarbaktivitet.mock_nav_modell.BrukerOptions
 import no.nav.veilarbaktivitet.mock_nav_modell.MockVeileder
 import no.nav.veilarbaktivitet.oppfolging.periode.SisteOppfolgingsperiodeV1
@@ -16,6 +17,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.within
 import org.junit.jupiter.api.Test
 import java.time.Instant
+import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.util.*
 
@@ -126,6 +128,141 @@ class AktivitetskortControllerTest: SpringBootTestBase() {
         val egetResultat = aktivitetTestService.queryAktivitetskort(kvpBruker, kvpBruker, planlagteMoterQuery)
         assertThat(egetResultat.errors).isNull()
         assertThat(egetResultat.data?.planlagteMoter?.firstOrNull()?.id).isEqualTo(skjult.id)
+    }
+
+    private val ikkeFerdigstilteMoterEllerReferaterQuery = """
+        query(${'$'}fnr: String!) {
+            ikkeFerdigstilteMoterEllerReferater(fnr: ${'$'}fnr) { id, fraDato, kontorsperreEnhetId }
+        }
+    """.trimIndent().replace("\n", "")
+
+    @Test
+    fun `henter ikke ferdigstilte moter og referater med tidligere startdato og kontorsperre`() {
+        val enhetId = "1234"
+        val kvpBruker = navMockService.createBruker(
+            BrukerOptions.happyBruker().toBuilder()
+                .erUnderKvp(true).oppfolgingsenhet(enhetId).build()
+        )
+        val veileder = navMockService.createVeileder(kvpBruker)
+        val fraDato = Instant.now().minusSeconds(86_400).truncatedTo(ChronoUnit.MILLIS)
+        val forventedeAktiviteter = listOf(AktivitetTypeDTO.MOTE, AktivitetTypeDTO.SAMTALEREFERAT)
+            .mapIndexed { index, type ->
+                val start = fraDato.plusSeconds(index * 60L)
+                val aktivitet = aktivitetTestService.opprettAktivitetViaHttp(
+                    kvpBruker,
+                    veileder,
+                    AktivitetDtoTestBuilder.nyAktivitet(type).toBuilder()
+                        .fraDato(Date.from(start))
+                        .tilDato(Date.from(start.plusSeconds(60)))
+                        .status(if (index == 0) AktivitetStatus.PLANLAGT else AktivitetStatus.GJENNOMFORES)
+                        .build(),
+                )
+                PlanlagtMoteDto(aktivitet.id, start.atZone(ZoneOffset.UTC), enhetId)
+            }
+
+        val result = aktivitetTestService.queryAktivitetskort(
+            kvpBruker, veileder, ikkeFerdigstilteMoterEllerReferaterQuery
+        )
+
+        assertThat(result.errors).isNull()
+        assertThat(result.data?.ikkeFerdigstilteMoterEllerReferater)
+            .isNotNull()
+            .containsExactlyElementsOf(forventedeAktiviteter)
+    }
+
+    @Test
+    fun `henter ikke ferdigstilte moter og referater uten kontorsperre med null enhetId`() {
+        val fraDato = Instant.now().minusSeconds(86_400).truncatedTo(ChronoUnit.MILLIS)
+        val forventedeAktiviteter = listOf(
+            AktivitetDataTestBuilder.nyMoteAktivitet(),
+            AktivitetDataTestBuilder.nySamtaleReferat(),
+        ).mapIndexed { index, aktivitet ->
+            val start = fraDato.plusSeconds(index * 60L)
+            val opprettet = aktivitetDAO.opprettNyAktivitet(
+                aktivitet.withAktorId(mockBruker.aktorId)
+                    .withStatus(AktivitetStatus.PLANLAGT)
+                    .withFraDato(Date.from(start))
+                    .withKontorsperreEnhetId(null)
+            )
+            PlanlagtMoteDto(opprettet.id.toString(), start.atZone(ZoneOffset.UTC), null)
+        }
+
+        val result = aktivitetTestService.queryAktivitetskort(
+            mockBruker, mockVeileder, ikkeFerdigstilteMoterEllerReferaterQuery
+        )
+
+        assertThat(result.errors).isNull()
+        assertThat(result.data?.ikkeFerdigstilteMoterEllerReferater)
+            .isNotNull()
+            .containsExactlyElementsOf(forventedeAktiviteter)
+    }
+
+    @Test
+    fun `henter bare ikke ferdigstilte moter og referater med blandet kontorsperre`() {
+        val fraDato = Instant.now().minusSeconds(86_400).truncatedTo(ChronoUnit.MILLIS)
+        val veileder = navMockService.createVeilederMedNasjonalTilgang()
+        val forventedeAktiviteter = listOf(
+            AktivitetDataTestBuilder.nyMoteAktivitet(),
+            AktivitetDataTestBuilder.nySamtaleReferat(),
+        ).mapIndexed { index, aktivitet ->
+            val start = fraDato.plusSeconds(index * 120L)
+            aktivitetDAO.opprettNyAktivitet(
+                aktivitet.withAktorId(mockBruker.aktorId)
+                    .withStatus(AktivitetStatus.PLANLAGT)
+                    .withFraDato(Date.from(start))
+                    .withKontorsperreEnhetId(mockBruker.oppfolgingsenhet)
+            )
+            val synligStart = start.plusSeconds(60)
+            val synlig = aktivitetDAO.opprettNyAktivitet(
+                aktivitet.withAktorId(mockBruker.aktorId)
+                    .withStatus(AktivitetStatus.GJENNOMFORES)
+                    .withFraDato(Date.from(synligStart))
+                    .withKontorsperreEnhetId(null)
+            )
+            PlanlagtMoteDto(synlig.id.toString(), synligStart.atZone(ZoneOffset.UTC), null)
+        }
+
+        val result = aktivitetTestService.queryAktivitetskort(
+            mockBruker, veileder, ikkeFerdigstilteMoterEllerReferaterQuery
+        )
+
+        assertThat(result.errors).isNull()
+        assertThat(result.data?.ikkeFerdigstilteMoterEllerReferater)
+            .isNotNull()
+            .containsExactlyElementsOf(forventedeAktiviteter)
+    }
+
+    @Test
+    fun `returnerer tom liste nar alle ikke ferdigstilte moter og referater er kontorsperret uten enhetstilgang`() {
+        val veileder = navMockService.createVeilederMedNasjonalTilgang()
+        listOf(
+            AktivitetDataTestBuilder.nyMoteAktivitet(),
+            AktivitetDataTestBuilder.nySamtaleReferat(),
+        ).forEach { aktivitet ->
+            aktivitetDAO.opprettNyAktivitet(
+                aktivitet.withAktorId(mockBruker.aktorId)
+                    .withStatus(AktivitetStatus.PLANLAGT)
+                    .withFraDato(Date.from(Instant.now().minusSeconds(86_400)))
+                    .withKontorsperreEnhetId(mockBruker.oppfolgingsenhet)
+            )
+        }
+
+        val result = aktivitetTestService.queryAktivitetskort(
+            mockBruker, veileder, ikkeFerdigstilteMoterEllerReferaterQuery
+        )
+
+        assertThat(result.errors).isNull()
+        assertThat(result.data?.ikkeFerdigstilteMoterEllerReferater).isNotNull().isEmpty()
+    }
+
+    @Test
+    fun `returnerer tom liste nar bruker ikke har uferdige moter eller referater`() {
+        val result = aktivitetTestService.queryAktivitetskort(
+            mockBruker, mockVeileder, ikkeFerdigstilteMoterEllerReferaterQuery
+        )
+
+        assertThat(result.errors).isNull()
+        assertThat(result.data?.ikkeFerdigstilteMoterEllerReferater).isNotNull().isEmpty()
     }
 
     @Test

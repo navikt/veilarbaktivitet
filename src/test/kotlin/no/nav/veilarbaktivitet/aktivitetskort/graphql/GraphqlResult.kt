@@ -13,6 +13,7 @@ class QueryAktivitetsPerioder(
     val eier: Eier? = null,
     val brukersNavn: BrukerNavn? = null,
     val planlagteMoter: List<PlanlagtMoteDto>? = null,
+    val ikkeFerdigstilteMoterEllerReferater: List<PlanlagtMoteDto>? = null,
 )
 
 class Location(val line: String, val column: Int)
