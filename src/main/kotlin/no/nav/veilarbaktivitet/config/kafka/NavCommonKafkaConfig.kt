@@ -35,7 +35,7 @@ open class NavCommonKafkaConfig(
         else unleash.isEnabled(topicDisabledToggleName)
     }
 
-    @Bean
+    @Bean(destroyMethod = "close")
     open fun aktivitetskortConsumerClient(
         topicConfig: AktivitetsKortConsumerConfig,
         meterRegistry: MeterRegistry,
@@ -43,6 +43,7 @@ open class NavCommonKafkaConfig(
         unleash: Unleash
     ): KafkaConsumerClient {
         return KafkaConsumerClientBuilder.builder()
+            .withShutdownHookEnabled(false)
             .withProperties(aktivitetskortConsumerProperties)
             .withToggle { isKafkaDisabled(unleash, AKTIVITETSKORT_KAFKACONSUMER_DISABLED) }
             .withTopicConfig(
@@ -53,7 +54,7 @@ open class NavCommonKafkaConfig(
             ).build()
     }
 
-    @Bean
+    @Bean(destroyMethod = "close")
     open fun oppfolgingsperiodeConsumerClient(
         topicConfig: OppfolgingsperiodeConsumerConfig,
         meterRegistry: MeterRegistry,
@@ -61,6 +62,7 @@ open class NavCommonKafkaConfig(
         unleash: Unleash
     ): KafkaConsumerClient {
         return KafkaConsumerClientBuilder.builder()
+            .withShutdownHookEnabled(false)
             .withProperties(consumerProperties)
             .withToggle { isKafkaDisabled(unleash, OPPFOLGINGSPERIODE_KAFKACONSUMER_DISABLED) }
             .withTopicConfig(
@@ -71,7 +73,7 @@ open class NavCommonKafkaConfig(
             ).build()
     }
 
-    @Bean
+    @Bean(destroyMethod = "close")
     open fun kvpPerioderConsumerClient(
         topicConfig: KvpPerioderConsumerConfig,
         meterRegistry: MeterRegistry,
@@ -80,6 +82,7 @@ open class NavCommonKafkaConfig(
     ): KafkaConsumerClient {
         consumerProperties[AUTO_OFFSET_RESET_CONFIG] = "latest"
         return KafkaConsumerClientBuilder.builder()
+            .withShutdownHookEnabled(false)
             .withProperties(consumerProperties)
             .withToggle { isKafkaDisabled(unleash, KVP_PERIODER_KAFKACONSUMER_DISABLED) }
             .withTopicConfig(
@@ -91,17 +94,16 @@ open class NavCommonKafkaConfig(
     }
 
     @Bean
-    open fun consumerClients(kafkaConsumerClients: List<KafkaConsumerClient>): List<KafkaConsumerClient> {
-        return kafkaConsumerClients
-            .onEach { it.start() }
-    }
+    open fun navCommonKafkaConsumerLifecycle(kafkaConsumerClients: List<KafkaConsumerClient>): NavCommonKafkaConsumerLifecycle =
+        NavCommonKafkaConsumerLifecycle(kafkaConsumerClients)
 
-    @Bean
+    @Bean(destroyMethod = "close")
     open fun aivenProducerClient(
         aivenProducerProperties: Properties,
         meterRegistry: MeterRegistry
     ): KafkaProducerClient<String, String> {
         return KafkaProducerClientBuilder.builder<String, String>()
+            .withShutdownHookEnabled(false)
             .withMetrics(meterRegistry)
             .withProperties(aivenProducerProperties)
             .build()

@@ -133,9 +133,10 @@ public class KafkaTestConfig {
                 .build();
     }
 
-    @Bean
+    @Bean(destroyMethod = "close")
     public KafkaProducerClient<String, String> producerClient(Properties aivenProducerProperties, MeterRegistry meterRegistry) {
         return KafkaProducerClientBuilder.<String, String>builder()
+                .withShutdownHookEnabled(false)
                 .withMetrics(meterRegistry)
                 .withProperties(aivenProducerProperties)
                 .build();
