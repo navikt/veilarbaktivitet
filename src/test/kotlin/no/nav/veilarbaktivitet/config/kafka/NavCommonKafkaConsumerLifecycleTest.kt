@@ -12,6 +12,8 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import org.springframework.context.annotation.AnnotationConfigApplicationContext
+import java.util.function.Supplier
 
 class NavCommonKafkaConsumerLifecycleTest {
     private val first = mock<KafkaConsumerClient>()
@@ -19,6 +21,30 @@ class NavCommonKafkaConsumerLifecycleTest {
     private val third = mock<KafkaConsumerClient>()
     private val clients = listOf(first, second, third)
     private val lifecycle = NavCommonKafkaConsumerLifecycle(clients)
+
+    @Test
+    fun `context cache pause and restart do not close terminal-only consumers`() {
+        AnnotationConfigApplicationContext().use { context ->
+            context.registerBean(
+                "consumerLifecycle",
+                NavCommonKafkaConsumerLifecycle::class.java,
+                Supplier { lifecycle }
+            )
+            context.refresh()
+
+            context.pause()
+            clients.forEach { verify(it, never()).close() }
+            assertThat(lifecycle.isRunning()).isTrue()
+
+            context.restart()
+            clients.forEach { verify(it).start() }
+            assertThat(lifecycle.isRunning()).isTrue()
+
+            context.close()
+            clients.forEach { verify(it).close() }
+            assertThat(lifecycle.isRunning()).isFalse()
+        }
+    }
 
     @Test
     fun `starts clients only during lifecycle startup and remains running when consumption is paused`() {

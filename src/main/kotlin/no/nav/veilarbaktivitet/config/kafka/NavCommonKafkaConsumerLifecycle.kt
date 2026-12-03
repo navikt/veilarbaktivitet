@@ -58,5 +58,8 @@ class NavCommonKafkaConsumerLifecycle(
     // Paused consumers still have a toggle worker that Spring must shut down.
     override fun isRunning(): Boolean = state == State.RUNNING || state == State.CLOSING
 
+    // Spring's test cache pauses contexts for reuse; close() is terminal, not a pause.
+    override fun isPauseable(): Boolean = false
+
     private enum class State { NEW, RUNNING, CLOSING, CLOSED }
 }
