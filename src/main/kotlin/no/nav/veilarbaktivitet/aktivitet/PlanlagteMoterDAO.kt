@@ -42,7 +42,7 @@ open class PlanlagteMoterDAO(
         }.use { it.toList() }
     }
 
-    open fun hentIkkeFerdigstilteMoterOgReferater(aktorId: Person.AktorId): List<PlanlagtMote> {
+    open fun hentIkkeFerdigstilteMoterEllerReferater(aktorId: Person.AktorId): List<PlanlagtMote> {
         val params = MapSqlParameterSource()
             .addValue("aktorId", aktorId.get())
             .addValue("avsluttedeStatuser", PlanlagtMote.IKKE_LENGER_PLANLAGT_STATUSER.map { it.name })

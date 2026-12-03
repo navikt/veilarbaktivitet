@@ -143,7 +143,7 @@ class PlanlagteMoterDAOTest {
             )
         }
 
-        val resultat = planlagteMoterDAO.hentIkkeFerdigstilteMoterOgReferater(aktorId)
+        val resultat = planlagteMoterDAO.hentIkkeFerdigstilteMoterEllerReferater(aktorId)
 
         if (status == AktivitetStatus.FULLFORT || status == AktivitetStatus.AVBRUTT) {
             assertThat(resultat).isEmpty()
@@ -189,11 +189,11 @@ class PlanlagteMoterDAOTest {
                 .withFraDato(tidspunkt)
         )
 
-        assertThat(planlagteMoterDAO.hentIkkeFerdigstilteMoterOgReferater(aktorId))
+        assertThat(planlagteMoterDAO.hentIkkeFerdigstilteMoterEllerReferater(aktorId))
             .containsExactlyElementsOf(
                 forventedeAktiviteter.map { PlanlagtMote(it.id, it.fraDato) }
             )
-        assertThat(planlagteMoterDAO.hentIkkeFerdigstilteMoterOgReferater(nyAktorId()))
+        assertThat(planlagteMoterDAO.hentIkkeFerdigstilteMoterEllerReferater(nyAktorId()))
             .isEmpty()
     }
 
