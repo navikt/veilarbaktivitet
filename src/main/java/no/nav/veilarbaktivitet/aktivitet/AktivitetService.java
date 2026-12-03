@@ -47,14 +47,27 @@ public class AktivitetService {
     private final OversiktenService oversiktenService;
     private final PlanlagteMoterDAO planlagteMoterDAO;
 
-    public List<PlanlagtMote> hentPlanlagteKvpMoterOgReferaterPersonHarTilgangTil(
+    public List<PlanlagtMote> hentPlanlagteMoterPersonHarTilgangTil(
             Person.AktorId aktorId, Predicate<EnhetId> harTilgangTilEnhet) {
         // Cache oppslag på enheter hvis det skulle være flere forskjellige, mulig det finnes cache in AuthService via poao-tilgang bibloteket
         Map<EnhetId, Boolean> enheterMedTilgang = new HashMap<>();
-        return planlagteMoterDAO.hentPlanlagteMoterOgReferater(aktorId).stream()
-                .filter(mote -> mote.getKontorsperreEnhetId() != null)
-                .filter(mote -> enheterMedTilgang.computeIfAbsent(
-                        mote.getKontorsperreEnhetId(), harTilgangTilEnhet::test))
+        return planlagteMoterDAO.hentPlanlagteMoter(aktorId, new Date()).stream()
+                .filter(mote -> {
+                    var enhet = mote.getKontorsperreEnhetId();
+                    return enhet == null || enheterMedTilgang.computeIfAbsent(enhet, harTilgangTilEnhet::test);
+                })
+                .toList();
+    }
+
+    public List<PlanlagtMote> hentIkkeFerdigstilteMoterOgReferaterPersonHarTilgangTil(
+            Person.AktorId aktorId, Predicate<EnhetId> harTilgangTilEnhet) {
+        // Cache oppslag på enheter hvis det skulle være flere forskjellige, mulig det finnes cache in AuthService via poao-tilgang bibloteket
+        Map<EnhetId, Boolean> enheterMedTilgang = new HashMap<>();
+        return planlagteMoterDAO.hentIkkeFerdigstilteMoterOgReferater(aktorId).stream()
+                .filter(mote -> {
+                    var enhet = mote.getKontorsperreEnhetId();
+                    return enhet == null || enheterMedTilgang.computeIfAbsent(enhet, harTilgangTilEnhet::test);
+                })
                 .toList();
     }
 

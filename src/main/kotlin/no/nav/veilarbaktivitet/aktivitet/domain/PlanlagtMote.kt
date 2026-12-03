@@ -5,7 +5,7 @@ import java.util.Date
 
 data class PlanlagtMote(
     val id: Long,
-    val fraDato: Date?,
+    val fraDato: Date,
     val kontorsperreEnhetId: EnhetId? = null,
 ) {
 
