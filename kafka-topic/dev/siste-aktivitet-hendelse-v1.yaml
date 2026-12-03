@@ -21,3 +21,6 @@ spec:
     - team: dab
       application: dab-kafka-manager
       access: read
+    - team: obo
+      application: veilarbportefolje
+      access: read
