@@ -6,9 +6,14 @@ import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetTransaksjonsType
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetTypeData
+import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.SporingsData
+import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.spesialEndringer.StatusEndring
 import no.nav.veilarbaktivitet.oversikten.OversiktenService
+import no.nav.veilarbaktivitet.person.Innsender
 import no.nav.veilarbaktivitet.person.Person
 import org.springframework.stereotype.Service
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.util.*
 
 @Service
@@ -23,28 +28,34 @@ class KVPAvsluttetService(
         avsluttetBegrunnelse: String,
         kvpAvsluttetTidspunkt: Date
     ) {
-        val aktiviteterSomSkalAvbrytes = aktivitetDAO.hentAktiviteterForAktorId(aktoerId)
+        val avbrutteAktiviteter = aktivitetDAO.hentAktiviteterForAktorId(aktoerId)
             .filter(::filtrerKontorSperretOgStatusErIkkeAvBruttEllerFullfort)
             .filter(::filtrerEksterneAktiviteter)
             .filter { aktivitet -> aktivitet.opprettetDato.before(kvpAvsluttetTidspunkt) }
             .map { aktivitet ->
-                aktivitet
-                    .withTransaksjonsType(AktivitetTransaksjonsType.STATUS_ENDRET)
-                    .withStatus(AktivitetStatus.AVBRUTT)
-                    .withAvsluttetKommentar(avsluttetBegrunnelse)
-                    .withEndretDato(kvpAvsluttetTidspunkt)
-            }
-
-        aktiviteterSomSkalAvbrytes.forEach { aktivitet ->
-            aktivitetService.lagreOppdatertAktivitet(aktivitet)
-            if (erAvbruttMoteEllerSamtalereferat(aktivitet)) {
-                oversiktenService.lagreStoppMeldingOmUdeltSamtalereferatIUtboks(
-                    aktivitet.aktorId, aktivitet.id
+                aktivitetService.oppdaterStatus(
+                    aktivitet, StatusEndring(
+                        aktivitet.id,
+                        aktivitet.versjon,
+                        sporingsData = SporingsData(
+                            "System",
+                            Innsender.SYSTEM,
+                            ZonedDateTime.now(ZoneOffset.UTC)
+                        ),
+                        AktivitetStatus.AVBRUTT,
+                        avsluttetBegrunnelse
+                    )
                 )
             }
-        }
+            .onEach { aktivitet ->
+                if (erAvbruttMoteEllerSamtalereferat(aktivitet)) {
+                    oversiktenService.lagreStoppMeldingOmUdeltSamtalereferatIUtboks(
+                        aktivitet.aktorId, aktivitet.id
+                    )
+                }
+            }
 
-        if (aktiviteterSomSkalAvbrytes.any(::erAvbruttMoteEllerSamtalereferat)) {
+        if (avbrutteAktiviteter.any(::erAvbruttMoteEllerSamtalereferat)) {
             oversiktenService.lagreOppdaterSisteMøteMelding(aktoerId)
         }
     }
