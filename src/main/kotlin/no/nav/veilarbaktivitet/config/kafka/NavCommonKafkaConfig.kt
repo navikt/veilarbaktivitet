@@ -19,6 +19,11 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Profile
 import java.util.*
 
+/**
+ * Spring's lifecycle drains consumers before bean destruction closes the producer.
+ * Library shutdown hooks are disabled because JVM hooks run concurrently with Spring's hook and
+ * could otherwise close the shared producer while consumers are still processing messages.
+ */
 @Configuration
 open class NavCommonKafkaConfig(
     @Value("\${app.kafka.enabled}")
@@ -35,7 +40,7 @@ open class NavCommonKafkaConfig(
         else unleash.isEnabled(topicDisabledToggleName)
     }
 
-    @Bean(destroyMethod = "close")
+    @Bean
     open fun aktivitetskortConsumerClient(
         topicConfig: AktivitetsKortConsumerConfig,
         meterRegistry: MeterRegistry,
@@ -54,7 +59,7 @@ open class NavCommonKafkaConfig(
             ).build()
     }
 
-    @Bean(destroyMethod = "close")
+    @Bean
     open fun oppfolgingsperiodeConsumerClient(
         topicConfig: OppfolgingsperiodeConsumerConfig,
         meterRegistry: MeterRegistry,
@@ -73,7 +78,7 @@ open class NavCommonKafkaConfig(
             ).build()
     }
 
-    @Bean(destroyMethod = "close")
+    @Bean
     open fun kvpPerioderConsumerClient(
         topicConfig: KvpPerioderConsumerConfig,
         meterRegistry: MeterRegistry,
@@ -97,7 +102,7 @@ open class NavCommonKafkaConfig(
     open fun navCommonKafkaConsumerLifecycle(kafkaConsumerClients: List<KafkaConsumerClient>): NavCommonKafkaConsumerLifecycle =
         NavCommonKafkaConsumerLifecycle(kafkaConsumerClients)
 
-    @Bean(destroyMethod = "close")
+    @Bean
     open fun aivenProducerClient(
         aivenProducerProperties: Properties,
         meterRegistry: MeterRegistry

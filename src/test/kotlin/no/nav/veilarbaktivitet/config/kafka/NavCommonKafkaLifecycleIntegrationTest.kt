@@ -191,7 +191,7 @@ class NavCommonKafkaLifecycleIntegrationTest {
         @Bean
         fun meterRegistry(): MeterRegistry = SimpleMeterRegistry()
 
-        @Bean(destroyMethod = "close")
+        @Bean
         fun dataSource(scenario: Scenario) = HikariDataSource().also { scenario.dataSource = it }
 
         @Bean
