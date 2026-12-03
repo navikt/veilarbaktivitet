@@ -32,9 +32,20 @@ jobs:
         working-directory: src/main/resources/schemas/akaas
         run: asyncapi generate fromTemplate AktivitetskortV1.asyncapi.yml @asyncapi/html-template@0.7.0 -o ./aktivitetskortV1-doc
 
+      - name: Generate siste aktivitet hendelse documentation
+        working-directory: src/main/resources/schemas/siste-aktivitet-hendelse
+        run: asyncapi generate fromTemplate SisteAktivitetHendelseV1.asyncapi.yml @asyncapi/html-template@0.7.0 -o ./sisteAktivitetHendelseV1-doc
+
       - name: Deploy 🚀
         uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           folder: src/main/resources/schemas/akaas/aktivitetskortV1-doc
           target-folder: aktivitetskortV1
+
+      - name: Deploy siste aktivitet hendelse
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          folder: src/main/resources/schemas/siste-aktivitet-hendelse/sisteAktivitetHendelseV1-doc
+          target-folder: sisteAktivitetHendelseV1
