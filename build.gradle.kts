@@ -2,7 +2,7 @@ val spring_boot_version = "4.2.0"
 val tomcat_version = "11.0.29"
 
 extra["tomcat.version"] = tomcat_version
-val common_version = "4.2026.11.24_01.21-c252fd5dd64e"
+val common_version = "4.2026.12.02_07.46-685e4d5ddb15"
 val dab_common_version = "2026.11.23-08.45.4db62b93b645"
 val poao_tilgang_version = "4.2026.11.23_08.40-fd799ad27a28"
 val shedlock_version = "7.10.1"

@@ -107,7 +107,18 @@ class AktivitetskortController(
         return aktivitetService.hentPlanlagteMoterPersonHarTilgangTil(
             Person.AktorId(aktorId.get()),
             { authService.harTilgangTilEnhet(it) })
-            .map { PlanlagtMoteDto(it.id.toString(), it.fraDato.toInstant().atZone(ZoneOffset.UTC)) }
+            .map { PlanlagtMoteDto(it.id.toString(), it.fraDato.toInstant().atZone(ZoneOffset.UTC), it.kontorsperreEnhetId?.get()) }
+    }
+
+    @QueryMapping
+    fun ikkeFerdigstilteMoterOgReferater(@Argument fnr: String): List<PlanlagtMoteDto> {
+        val eksternBrukerId = getContextUserIdent(fnr)
+        authService.sjekkTilgangTilPerson(eksternBrukerId.otherFnr(), TilgangsType.LESE)
+        val aktorId = aktorOppslagClient.hentAktorId(eksternBrukerId.otherFnr())
+        return aktivitetService.hentIkkeFerdigstilteMoterOgReferaterPersonHarTilgangTil(
+            Person.AktorId(aktorId.get()),
+            { authService.harTilgangTilEnhet(it) })
+            .map { PlanlagtMoteDto(it.id.toString(), it.fraDato.toInstant().atZone(ZoneOffset.UTC), it.kontorsperreEnhetId?.get()) }
     }
 
     @QueryMapping
