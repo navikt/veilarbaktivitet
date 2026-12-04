@@ -1,6 +1,5 @@
 package no.nav.veilarbaktivitet.aktivitet
 
-import no.nav.common.types.identer.AktorId
 import no.nav.veilarbaktivitet.LocalDatabaseSingleton
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus
@@ -44,7 +43,7 @@ class PlanlagteMoterDAOTest {
                 .withStatus(status)
         )
 
-        val resultat = planlagteMoterDAO.hentPlanlagteMoter(aktorId, tidspunkt)
+        val resultat = planlagteMoterDAO.hentPlanlagteMoterForPerson(aktorId, tidspunkt)
 
         if (status == AktivitetStatus.FULLFORT || status == AktivitetStatus.AVBRUTT) {
             assertThat(resultat).isEmpty()
@@ -72,13 +71,13 @@ class PlanlagteMoterDAOTest {
         val senere = dao.opprettNyAktivitet(mote(5))
         val neste = dao.opprettNyAktivitet(mote(2).withStatus(AktivitetStatus.GJENNOMFORES))
 
-        assertThat(planlagteMoterDAO.hentPlanlagteMoter(aktorId, tidspunkt))
+        assertThat(planlagteMoterDAO.hentPlanlagteMoterForPerson(aktorId, tidspunkt))
             .containsExactly(
                 PlanlagtMote(neste.id, neste.fraDato),
                 PlanlagtMote(senere.id, senere.fraDato),
                 PlanlagtMote(flyttetMote.id, flyttetMote.fraDato),
             )
-        assertThat(planlagteMoterDAO.hentPlanlagteMoter(nyAktorId(), tidspunkt))
+        assertThat(planlagteMoterDAO.hentPlanlagteMoterForPerson(nyAktorId(), tidspunkt))
             .isEmpty()
     }
 
@@ -102,7 +101,7 @@ class PlanlagteMoterDAOTest {
                 .withFraDato(Date(tidspunkt.time + 120_000))
         )
 
-        assertThat(planlagteMoterDAO.hentPlanlagteMoter(aktorId, tidspunkt))
+        assertThat(planlagteMoterDAO.hentPlanlagteMoterForPerson(aktorId, tidspunkt))
             .containsExactly(
                 PlanlagtMote(skjult.id, skjult.fraDato, "1234"),
                 PlanlagtMote(ogsaSkjult.id, ogsaSkjult.fraDato, "1234"),
@@ -118,7 +117,7 @@ class PlanlagteMoterDAOTest {
         val forste = dao.opprettNyAktivitet(mote)
         val andre = dao.opprettNyAktivitet(mote)
 
-        assertThat(planlagteMoterDAO.hentPlanlagteMoter(aktorId, tidspunkt))
+        assertThat(planlagteMoterDAO.hentPlanlagteMoterForPerson(aktorId, tidspunkt))
             .containsExactly(
                 PlanlagtMote(forste.id, forste.fraDato),
                 PlanlagtMote(andre.id, andre.fraDato),
