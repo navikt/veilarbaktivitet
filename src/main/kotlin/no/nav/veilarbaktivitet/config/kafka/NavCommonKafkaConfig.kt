@@ -19,6 +19,11 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Profile
 import java.util.*
 
+/**
+ * Spring's lifecycle drains consumers before bean destruction closes the producer.
+ * Library shutdown hooks are disabled because JVM hooks run concurrently with Spring's hook and
+ * could otherwise close the shared producer while consumers are still processing messages.
+ */
 @Configuration
 open class NavCommonKafkaConfig(
     @Value("\${app.kafka.enabled}")
@@ -43,6 +48,7 @@ open class NavCommonKafkaConfig(
         unleash: Unleash
     ): KafkaConsumerClient {
         return KafkaConsumerClientBuilder.builder()
+            .withShutdownHookEnabled(false)
             .withProperties(aktivitetskortConsumerProperties)
             .withToggle { isKafkaDisabled(unleash, AKTIVITETSKORT_KAFKACONSUMER_DISABLED) }
             .withTopicConfig(
@@ -61,6 +67,7 @@ open class NavCommonKafkaConfig(
         unleash: Unleash
     ): KafkaConsumerClient {
         return KafkaConsumerClientBuilder.builder()
+            .withShutdownHookEnabled(false)
             .withProperties(consumerProperties)
             .withToggle { isKafkaDisabled(unleash, OPPFOLGINGSPERIODE_KAFKACONSUMER_DISABLED) }
             .withTopicConfig(
@@ -80,6 +87,7 @@ open class NavCommonKafkaConfig(
     ): KafkaConsumerClient {
         consumerProperties[AUTO_OFFSET_RESET_CONFIG] = "latest"
         return KafkaConsumerClientBuilder.builder()
+            .withShutdownHookEnabled(false)
             .withProperties(consumerProperties)
             .withToggle { isKafkaDisabled(unleash, KVP_PERIODER_KAFKACONSUMER_DISABLED) }
             .withTopicConfig(
@@ -91,10 +99,8 @@ open class NavCommonKafkaConfig(
     }
 
     @Bean
-    open fun consumerClients(kafkaConsumerClients: List<KafkaConsumerClient>): List<KafkaConsumerClient> {
-        return kafkaConsumerClients
-            .onEach { it.start() }
-    }
+    open fun navCommonKafkaConsumerLifecycle(kafkaConsumerClients: List<KafkaConsumerClient>): NavCommonKafkaConsumerLifecycle =
+        NavCommonKafkaConsumerLifecycle(kafkaConsumerClients)
 
     @Bean
     open fun aivenProducerClient(
@@ -102,6 +108,7 @@ open class NavCommonKafkaConfig(
         meterRegistry: MeterRegistry
     ): KafkaProducerClient<String, String> {
         return KafkaProducerClientBuilder.builder<String, String>()
+            .withShutdownHookEnabled(false)
             .withMetrics(meterRegistry)
             .withProperties(aivenProducerProperties)
             .build()
