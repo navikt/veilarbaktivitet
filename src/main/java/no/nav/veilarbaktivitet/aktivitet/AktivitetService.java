@@ -51,7 +51,7 @@ public class AktivitetService {
             Person.AktorId aktorId, Predicate<EnhetId> harTilgangTilEnhet) {
         // Cache oppslag på enheter hvis det skulle være flere forskjellige, mulig det finnes cache in AuthService via poao-tilgang bibloteket
         Map<EnhetId, Boolean> enheterMedTilgang = new HashMap<>();
-        return planlagteMoterDAO.hentPlanlagteMoter(aktorId, new Date()).stream()
+        return planlagteMoterDAO.hentPlanlagteMoterForPerson(aktorId, new Date()).stream()
                 .filter(mote -> {
                     var enhet = mote.getKontorsperreEnhetId();
                     return enhet == null || enheterMedTilgang.computeIfAbsent(enhet, harTilgangTilEnhet::test);
