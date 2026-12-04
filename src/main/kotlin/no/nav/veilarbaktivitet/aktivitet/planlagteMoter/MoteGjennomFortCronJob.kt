@@ -5,11 +5,15 @@ import no.nav.veilarbaktivitet.aktivitet.PlanlagteMoterDAO
 import no.nav.veilarbaktivitet.oversikten.OversiktenService
 import no.nav.veilarbaktivitet.person.Person
 import org.springframework.scheduling.annotation.Scheduled
+import org.springframework.stereotype.Service
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 
+@Service
 class MoteGjennomFortCronJob(
     val planlagteMoterDAO: PlanlagteMoterDAO,
-    val oversiktenService: OversiktenService
+    val oversiktenService: OversiktenService,
+    val transaction: TransactionTemplate
 ) {
 
     val batchSize = 500
@@ -17,23 +21,25 @@ class MoteGjennomFortCronJob(
     @Scheduled(cron = "0 0 2 * * *", zone = "Europe/Oslo")
     @SchedulerLock(name = "planlagte_moter", lockAtLeastFor = "PT2H", lockAtMostFor = "PT4H")
     fun behandlePlanlagteMoter() {
-        handterGjennomforteMoter(Instant.now())
+        handterPlanlagteMoterHvorTidspunktErPassert(Instant.now())
     }
 
-    fun handterGjennomforteMoter(tidspunkt: Instant) {
-        generateSequence(0) { it + batchSize }
-            .map { offset -> planlagteMoterDAO.hentPlanlagteMoterSomErGjennomfort(tidspunkt, batchSize, offset) }
-            .takeWhile { it.isNotEmpty() }
-            .flatMap { it.asSequence() }
-            .toList()
-            .forEach {
-                handterGjennomfortMote(Person.aktorId(it.aktorId.get()), it.id)
+    fun handterPlanlagteMoterHvorTidspunktErPassert(tidspunkt: Instant) {
+        generateSequence {
+            planlagteMoterDAO.hentPlanlagteMoterSomErGjennomfort(tidspunkt, batchSize, 0)
+                .takeIf { it.isNotEmpty() }
+        }.forEach { batch ->
+            batch.forEach {
+                handterPlanlagtMoteHvorTidspunktErPassert(Person.aktorId(it.aktorId.get()), it.id)
             }
+        }
     }
 
-    fun handterGjennomfortMote(aktorId: Person.AktorId, aktivitetId: Long) {
-        planlagteMoterDAO.slettPlanlagtMote(aktivitetId)
-        oversiktenService.lagreOppdaterSisteMøteMelding(aktorId)
+    fun handterPlanlagtMoteHvorTidspunktErPassert(aktorId: Person.AktorId, aktivitetId: Long) {
+        transaction.execute {
+            planlagteMoterDAO.slettPlanlagtMote(aktivitetId)
+            oversiktenService.lagreOppdaterSisteMøteMelding(aktorId)
+        }
     }
 
 }
