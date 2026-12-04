@@ -18,6 +18,7 @@ import java.util.Date
 open class PlanlagteMoterDAO(
     private val jdbc: NamedParameterJdbcTemplate,
 ) {
+
     open fun hentPlanlagteMoter(aktorId: Person.AktorId, tidspunkt: Date): List<PlanlagtMote> {
         val params = MapSqlParameterSource()
             .addValue("aktorId", aktorId.get())
@@ -28,6 +29,27 @@ open class PlanlagteMoterDAO(
             SELECT A.AKTIVITET_ID, A.FRA_DATO, A.KONTORSPERRE_ENHET_ID FROM AKTIVITET A
             WHERE A.AKTOR_ID = :aktorId AND A.GJELDENDE = 1 AND A.AKTIVITET_TYPE_KODE = 'MOTE'
             AND A.FRA_DATO > :tidspunkt
+            AND A.HISTORISK_DATO IS NULL
+            AND A.LIVSLOPSTATUS_KODE NOT IN (:avsluttedeStatuser)
+            ORDER BY A.FRA_DATO, A.AKTIVITET_ID
+        """.trimIndent()
+        return jdbc.queryForStream(sql, params) { rs, _ ->
+            PlanlagtMote(
+                rs.getLong("AKTIVITET_ID"),
+                Database.hentDato(rs, "FRA_DATO"),
+                rs.getString("KONTORSPERRE_ENHET_ID"),
+            )
+        }.use { it.toList() }
+    }
+
+    open fun hentIkkeFerdigstilteMoterOgReferater(aktorId: Person.AktorId): List<PlanlagtMote> {
+        val params = MapSqlParameterSource()
+            .addValue("aktorId", aktorId.get())
+            .addValue("avsluttedeStatuser", PlanlagtMote.IKKE_LENGER_PLANLAGT_STATUSER.map { it.name })
+        // language=sql
+        val sql = """
+            SELECT A.AKTIVITET_ID, A.FRA_DATO, A.KONTORSPERRE_ENHET_ID FROM AKTIVITET A
+            WHERE A.AKTOR_ID = :aktorId AND A.GJELDENDE = 1 AND A.AKTIVITET_TYPE_KODE IN ('MOTE', 'SAMTALEREFERAT')
             AND A.HISTORISK_DATO IS NULL
             AND A.LIVSLOPSTATUS_KODE NOT IN (:avsluttedeStatuser)
             ORDER BY A.FRA_DATO, A.AKTIVITET_ID

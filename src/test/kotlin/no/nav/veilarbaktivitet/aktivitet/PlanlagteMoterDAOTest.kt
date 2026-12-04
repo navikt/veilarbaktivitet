@@ -125,6 +125,78 @@ class PlanlagteMoterDAOTest {
             )
     }
 
+
+    @ParameterizedTest
+    @EnumSource(AktivitetStatus::class)
+    fun `Kun ikke ferdigstilte moter og samtalereferater med status planlagt eller gjennomfører`(status: AktivitetStatus) {
+        val aktiviteter = listOf(
+            AktivitetDataTestBuilder.nyMoteAktivitet(),
+            AktivitetDataTestBuilder.nySamtaleReferat(),
+            AktivitetDataTestBuilder.nyMoteAktivitet(),
+            AktivitetDataTestBuilder.nySamtaleReferat(),
+        ).mapIndexed { index, aktivitet ->
+            dao.opprettNyAktivitet(
+                aktivitet
+                    .withAktorId(aktorId)
+                    .withFraDato(Date(tidspunkt.time + (index + 1) * 60_000))
+                    .withStatus(status)
+            )
+        }
+
+        val resultat = planlagteMoterDAO.hentIkkeFerdigstilteMoterOgReferater(aktorId)
+
+        if (status == AktivitetStatus.FULLFORT || status == AktivitetStatus.AVBRUTT) {
+            assertThat(resultat).isEmpty()
+        } else {
+            assertThat(resultat).containsExactlyElementsOf(
+                aktiviteter.map { PlanlagtMote(it.id, it.fraDato) }
+            )
+        }
+    }
+
+    @Test
+    fun `henter bare gjeldende ikke-historiske moter og referater for riktig bruker`() {
+        val forventedeAktiviteter = listOf(
+            AktivitetDataTestBuilder.nyMoteAktivitet(),
+            AktivitetDataTestBuilder.nySamtaleReferat(),
+        ).flatMap { aktivitet ->
+            val planlagt = aktivitet
+                .withAktorId(aktorId)
+                .withStatus(AktivitetStatus.PLANLAGT)
+                .withFraDato(mote(1).fraDato)
+
+            dao.opprettNyAktivitet(planlagt.withHistoriskDato(tidspunkt))
+            dao.opprettNyAktivitet(planlagt.withAktorId(nyAktorId()))
+
+            val avbrutt = dao.opprettNyAktivitet(planlagt)
+            dao.oppdaterAktivitet(avbrutt.withStatus(AktivitetStatus.AVBRUTT))
+
+            val flyttet = dao.opprettNyAktivitet(planlagt)
+            val flyttetAktivitet = dao.oppdaterAktivitet(flyttet.withFraDato(mote(10).fraDato))
+            val tidligere = dao.opprettNyAktivitet(planlagt.withFraDato(mote(-1).fraDato))
+            val samtidig = dao.opprettNyAktivitet(planlagt.withFraDato(tidspunkt))
+            val senere = dao.opprettNyAktivitet(
+                planlagt.withFraDato(mote(5).fraDato).withStatus(AktivitetStatus.GJENNOMFORES)
+            )
+
+            listOf(tidligere, samtidig, senere, flyttetAktivitet)
+        }.sortedWith(compareBy({ it.fraDato }, { it.id }))
+
+        dao.opprettNyAktivitet(
+            AktivitetDataTestBuilder.nyEgenaktivitet()
+                .withAktorId(aktorId)
+                .withStatus(AktivitetStatus.PLANLAGT)
+                .withFraDato(tidspunkt)
+        )
+
+        assertThat(planlagteMoterDAO.hentIkkeFerdigstilteMoterOgReferater(aktorId))
+            .containsExactlyElementsOf(
+                forventedeAktiviteter.map { PlanlagtMote(it.id, it.fraDato) }
+            )
+        assertThat(planlagteMoterDAO.hentIkkeFerdigstilteMoterOgReferater(nyAktorId()))
+            .isEmpty()
+    }
+
     private fun nyAktorId() = Person.aktorId(
         ThreadLocalRandom.current().nextLong(1_000_000_000_000, 10_000_000_000_000).toString()
     )
