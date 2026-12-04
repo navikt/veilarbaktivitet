@@ -5,7 +5,7 @@ type Query {
     tiltaksaktiviteter(fnr: String!): [TiltaksAktivitet]
     brukersNavn(fnr: String!): BrukerNavn
     planlagteMoter(fnr: String!): [PlanlagtMote]
-    ikkeFerdigstilteMoterEllerReferater(fnr: String!): [IkkeFerdigstilteMoteEllerReferat]
+    ikkeFerdigstilteMoterEllerReferater(fnr: String!): [IkkeFerdigstiltMoteEllerReferat]
 }
 
 type PlanlagtMote {
@@ -13,7 +13,7 @@ type PlanlagtMote {
     fraDato: Date!
 }
 
-type IkkeFerdigstilteMoteEllerReferat {
+type IkkeFerdigstiltMoteEllerReferat {
     id: String!
     fraDato: Date!
     kontorsperreEnhetId: String
