@@ -77,7 +77,7 @@ class PlanlagtMoteServiceTest {
     }
 
     @Test
-    fun `henter uferdige moter og referater med startdato før i dag`() {
+    fun `henter uferdige moter og referater med startdato for i dag`() {
         val enhet = EnhetId.of("1234")
         val tidligere = PlanlagtMote(1L, Date.from(Instant.parse("2026-06-01T12:00:00Z")), enhet)
         val senere = PlanlagtMote(2L, Date.from(Instant.parse("2026-07-02T12:00:00Z")), enhet)
@@ -110,12 +110,12 @@ class PlanlagtMoteServiceTest {
         val utenTilgang = EnhetId.of("1234")
         val medTilgang = EnhetId.of("5678")
         val skjultMote = PlanlagtMote(1L, fraDato, utenTilgang)
-        val synligMote = PlanlagtMote(2L, Date(fraDato.time + 60_000), medTilgang)
+        val synligMote = PlanlagtMote(2L, Date(fraDato.time + 160_000), medTilgang)
         val utenKontorsperretMote = PlanlagtMote(3L, Date(fraDato.time + 120_000))
         val skjultMote2 = PlanlagtMote(4L, Date(fraDato.time + 180_000), utenTilgang)
         val synligMote2 = PlanlagtMote(5L, Date(fraDato.time + 240_000), medTilgang)
         whenever(dao.hentIkkeFerdigstilteMoterEllerReferater(aktorId))
-            .thenReturn(listOf(skjultMote, skjultMote, utenKontorsperretMote, skjultMote2, synligMote2))
+            .thenReturn(listOf(skjultMote, synligMote, utenKontorsperretMote, skjultMote2, synligMote2))
         val sjekkedeEnheter = mutableListOf<EnhetId>()
 
         val resultat = service.hentIkkeFerdigstilteMoterEllerReferaterPersonHarTilgangTil(aktorId) {
