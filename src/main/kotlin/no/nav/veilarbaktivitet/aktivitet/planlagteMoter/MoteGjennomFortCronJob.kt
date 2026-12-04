@@ -21,15 +21,18 @@ class MoteGjennomFortCronJob(
     }
 
     fun handterGjennomforteMoter(tidspunkt: Instant) {
-        generateSequence(0) { offset ->
-            planlagteMoterDAO.hentPlanlagteMoterSomErGjennomfort(offset, batchSize)
-        }
+        generateSequence(0) { it + batchSize }
+            .map { offset -> planlagteMoterDAO.hentPlanlagteMoterSomErGjennomfort(tidspunkt, batchSize, offset) }
+            .takeWhile { it.isNotEmpty() }
+            .flatMap { it.asSequence() }
+            .toList()
+            .forEach {
+                handterGjennomfortMote(Person.aktorId(it.aktorId.get()), it.id)
+            }
     }
 
-    fun handterGjennfortMote(aktorId: Person.AktorId, aktivitetId: Long) {
-        // Slett fra planlagt mote tabell
+    fun handterGjennomfortMote(aktorId: Person.AktorId, aktivitetId: Long) {
         planlagteMoterDAO.slettPlanlagtMote(aktivitetId)
-        // Publiser på kafka siste aktivitet (lagre i outbox)
         oversiktenService.lagreOppdaterSisteMøteMelding(aktorId)
     }
 

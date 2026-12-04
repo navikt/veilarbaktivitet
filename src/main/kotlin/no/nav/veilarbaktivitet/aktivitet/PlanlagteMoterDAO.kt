@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
 import java.time.Instant
 import java.time.ZonedDateTime
-import java.util.Date
+import java.util.*
 
 @Repository
 open class PlanlagteMoterDAO(
@@ -81,6 +81,14 @@ open class PlanlagteMoterDAO(
                 rs.getString("KONTORSPERRE_ENHET_ID"),
             )
         }.use { it.toList() }
+    }
+
+    fun slettPlanlagtMote(aktivitetId: AktivitetId) {
+        val params = mapOf("aktivitetId" to aktivitetId)
+        val sql = """
+            DELETE FROM planlagte_moter WHERE aktivitet_id = :aktivitetId
+        """.trimIndent()
+        jdbc.update(sql, params)
     }
 
     @Transactional
