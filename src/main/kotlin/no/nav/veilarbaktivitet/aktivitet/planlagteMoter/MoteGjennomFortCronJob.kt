@@ -30,15 +30,16 @@ class MoteGjennomFortCronJob(
                 .takeIf { it.isNotEmpty() }
         }.forEach { batch ->
             batch.forEach {
-                handterPlanlagtMoteHvorTidspunktErPassert(Person.aktorId(it.aktorId.get()), it.id)
+                handterPlanlagtMoteHvorTidspunktErPassert(Person.aktorId(it.aktorId.get()), it.id, tidspunkt)
             }
         }
     }
 
-    fun handterPlanlagtMoteHvorTidspunktErPassert(aktorId: Person.AktorId, aktivitetId: Long) {
+    fun handterPlanlagtMoteHvorTidspunktErPassert(aktorId: Person.AktorId, aktivitetId: Long, tidspunkt: Instant) {
         transaction.execute {
-            planlagteMoterDAO.slettPlanlagtMote(aktivitetId)
-            oversiktenService.lagreOppdaterSisteMøteMelding(aktorId)
+            if (planlagteMoterDAO.slettPlanlagtMoteHvisTidspunktErPassert(aktivitetId, tidspunkt)) {
+                oversiktenService.lagreOppdaterSisteMøteMelding(aktorId)
+            }
         }
     }
 

@@ -35,6 +35,11 @@ open class PlanlagteMoterDAO(
         val sql = """
             INSERT INTO planlagte_moter (aktivitet_id, aktor_id, versjon, fra_dato)
             VALUES (:aktivitetId, :aktorId, :versjon, :fraDato)
+            ON CONFLICT (aktivitet_id) DO UPDATE
+            SET aktor_id = EXCLUDED.aktor_id,
+                versjon = EXCLUDED.versjon,
+                fra_dato = EXCLUDED.fra_dato,
+                updated_at = current_timestamp
         """.trimIndent()
         jdbc.update(sql, params)
     }
@@ -94,6 +99,14 @@ open class PlanlagteMoterDAO(
             DELETE FROM planlagte_moter WHERE aktivitet_id = :aktivitetId
         """.trimIndent()
         jdbc.update(sql, params)
+    }
+
+    fun slettPlanlagtMoteHvisTidspunktErPassert(aktivitetId: AktivitetId, tidspunkt: Instant): Boolean {
+        val sql = """
+            DELETE FROM planlagte_moter
+            WHERE aktivitet_id = :aktivitetId AND fra_dato < :tidspunkt
+        """.trimIndent()
+        return jdbc.update(sql, mapOf("aktivitetId" to aktivitetId, "tidspunkt" to Timestamp.from(tidspunkt))) > 0
     }
 
     fun slettPlanlagteMoterForOppfolgingsperiode(oppfolgingsperiodeId: UUID) {

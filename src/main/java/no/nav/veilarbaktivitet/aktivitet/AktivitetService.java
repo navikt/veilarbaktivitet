@@ -201,6 +201,7 @@ public class AktivitetService {
         aktivitetDAO.oppdaterAktivitet(oppdatertAktivitetMedNyFrist);
     }
 
+    @Transactional
     public void oppdaterMoteTidStedOgKanal(AktivitetData originalAktivitet, Mote.Endre aktivitetData) {
         final var oppdatertAktivitet = originalAktivitet
                 .toBuilder()
@@ -215,7 +216,8 @@ public class AktivitetService {
                                 .withKanal(aktivitetData.getMoteData().getKanal())
                 ).orElse(null))
                 .build();
-        aktivitetDAO.oppdaterAktivitet(oppdatertAktivitet);
+        var lagretAktivitet = aktivitetDAO.oppdaterAktivitet(oppdatertAktivitet);
+        oppdaterPlanlagtMoteVedEndretTidspunkt(originalAktivitet, lagretAktivitet);
         oversiktenService.lagreOppdaterSisteMøteMelding(originalAktivitet.getAktorId());
     }
 
@@ -277,6 +279,7 @@ public class AktivitetService {
                 .withStillingFraNavData(aktivitet.getStillingFraNavData()));
     }
 
+    @Transactional
     public AktivitetData oppdaterAktivitet(AktivitetData originalAktivitet, AktivitetsEndring aktivitet) {
         var oppdatertAktivitetBuilder = originalAktivitet
                 .toBuilder()
@@ -291,6 +294,7 @@ public class AktivitetService {
                 .transaksjonsType(AktivitetTransaksjonsType.DETALJER_ENDRET).build();
         var oppdatertAktivitet = AktivitetsEndringUtil.berikMedAktivitetsTypeSpesifikkData(oppdatertAktivitetBuilder, aktivitet);
         final var result = aktivitetDAO.oppdaterAktivitet(oppdatertAktivitet);
+        oppdaterPlanlagtMoteVedEndretTidspunkt(originalAktivitet, result);
 
         if (TYPER_SOM_OPPDATERER_SISTE_AKTIVITET_MELDING.contains(aktivitet.getAktivitetType())) {
             oversiktenService.lagreOppdaterSisteMøteMelding(originalAktivitet.getAktorId());
@@ -298,6 +302,17 @@ public class AktivitetService {
 
         metricService.oppdaterAktivitetMetrikk(result, false, originalAktivitet.isAutomatiskOpprettet());
         return result;
+    }
+
+    private void oppdaterPlanlagtMoteVedEndretTidspunkt(AktivitetData original, AktivitetData oppdatert) {
+        if (oppdatert.getAktivitetType() == AktivitetTypeData.MOTE &&
+                !Objects.equals(original.getFraDato(), oppdatert.getFraDato())) {
+            if (oppdatert.getFraDato() == null) {
+                planlagteMoterDAO.slettPlanlagtMote(oppdatert.getId());
+            } else {
+                planlagteMoterDAO.lagrePlanlagtMote(oppdatert);
+            }
+        }
     }
 
     public AktivitetData settAvtalt(AktivitetData originalAktivitet, Ident endretAv, LocalDateTime endretTidspunkt) {

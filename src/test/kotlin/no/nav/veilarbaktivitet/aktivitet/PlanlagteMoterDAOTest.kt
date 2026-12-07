@@ -78,6 +78,30 @@ class PlanlagteMoterDAOTest {
         planlagteMoterDAO.slettPlanlagtMote(mote.id)
     }
 
+    @Test
+    fun `møte som er flyttet til senere blir ikke slettet fra køen for tidlig`() {
+        val opprinnelig = dao.opprettNyAktivitet(mote(-1))
+        planlagteMoterDAO.lagrePlanlagtMote(opprinnelig)
+        val kandidat = planlagteMoterDAO.hentPlanlagteMoterSomErGjennomfort(tidspunkt.toInstant(), 500, 0)
+            .single { it.id == opprinnelig.id }
+        val flyttet = dao.oppdaterAktivitet(opprinnelig.withFraDato(mote(60).fraDato))
+
+        planlagteMoterDAO.lagrePlanlagtMote(flyttet)
+
+        assertThat(planlagteMoterDAO.slettPlanlagtMoteHvisTidspunktErPassert(kandidat.id, tidspunkt.toInstant())).isFalse()
+        assertThat(planlagteMoterDAO.hentPlanlagteMoterSomErGjennomfort(tidspunkt.toInstant(), 500, 0))
+            .noneMatch { it.id == flyttet.id }
+        assertThat(planlagteMoterDAO.hentPlanlagteMoterSomErGjennomfort(flyttet.fraDato.toInstant().plusSeconds(1), 500, 0))
+            .contains(planlagtMote(flyttet))
+        assertThat(planlagteMoterDAO.slettPlanlagtMoteHvisTidspunktErPassert(flyttet.id, flyttet.fraDato.toInstant().plusSeconds(1)))
+            .isTrue()
+
+        val flyttetIgjen = dao.oppdaterAktivitet(flyttet.withFraDato(mote(120).fraDato))
+        planlagteMoterDAO.lagrePlanlagtMote(flyttetIgjen)
+        assertThat(planlagteMoterDAO.hentPlanlagteMoterSomErGjennomfort(flyttetIgjen.fraDato.toInstant().plusSeconds(1), 500, 0))
+            .contains(planlagtMote(flyttetIgjen))
+    }
+
     @ParameterizedTest
     @EnumSource(AktivitetStatus::class)
     fun `bare moter i en ikke-ferdig status teller som planlagt`(status: AktivitetStatus) {

@@ -266,6 +266,26 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val captor = argumentCaptor<Person.AktorId>()
             verify(oversiktenService).lagreOppdaterSisteMøteMelding(captor.capture())
             assertThat(captor.lastValue.get()).isEqualTo(KJENT_AKTOR_ID.get())
+            val lagretMote = argumentCaptor<AktivitetData>()
+            verify(planlagteMoterDAO).lagrePlanlagtMote(lagretMote.capture())
+            assertThat(lagretMote.lastValue.fraDato).isEqualTo(dto.fraDato)
+        }
+
+        @Test
+        fun `oppdatering av fraDato på ikke avtalt mote oppdaterer møtekøen`() {
+            setupNavBrukerContextForOppdater()
+            val eksisterende = AktivitetDataTestBuilder.nyMoteAktivitet().toBuilder()
+                .id(60L).versjon(2L).avtalt(false).status(AktivitetStatus.PLANLAGT).historiskDato(null)
+                .fraDato(fraDato).build()
+            stubHentOgOppdater(eksisterende)
+            val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, false)
+            dto.fraDato = Date.from(ZonedDateTime.now().plusDays(1).toInstant())
+
+            controller.oppdaterAktivitet(dto)
+
+            val lagretMote = argumentCaptor<AktivitetData>()
+            verify(planlagteMoterDAO).lagrePlanlagtMote(lagretMote.capture())
+            assertThat(lagretMote.lastValue.fraDato).isEqualTo(dto.fraDato)
         }
     }
 
