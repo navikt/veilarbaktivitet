@@ -329,6 +329,7 @@ public class AktivitetService {
                     avtaltMedNavService.settVarselFerdig(aktivitet.getFhoId());
                     aktivitetDAO.oppdaterAktivitet(aktivitet);
                 });
+        planlagteMoterDAO.slettPlanlagteMoterForOppfolgingsperiode(oppfolgingsperiodeId);
     }
 
     @Transactional

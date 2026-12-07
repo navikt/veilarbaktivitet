@@ -96,6 +96,19 @@ open class PlanlagteMoterDAO(
         jdbc.update(sql, params)
     }
 
+    fun slettPlanlagteMoterForOppfolgingsperiode(oppfolgingsperiodeId: UUID) {
+        val sql = """
+            DELETE FROM planlagte_moter P
+            WHERE EXISTS (
+                SELECT 1 FROM aktivitet A
+                WHERE A.aktivitet_id = P.aktivitet_id
+                  AND A.gjeldende = 1
+                  AND A.oppfolgingsperiode_uuid = :oppfolgingsperiodeId
+            )
+        """.trimIndent()
+        jdbc.update(sql, mapOf("oppfolgingsperiodeId" to oppfolgingsperiodeId.toString()))
+    }
+
     private val planlagtMoteRowMapper = RowMapper { rs, _ ->
         PlanlagtMote(
             aktorId = AktorId.of(rs.getString("AKTOR_ID")),
