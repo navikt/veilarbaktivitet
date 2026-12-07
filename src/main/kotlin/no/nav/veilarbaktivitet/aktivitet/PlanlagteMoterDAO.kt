@@ -1,15 +1,19 @@
 package no.nav.veilarbaktivitet.aktivitet
 
+import no.nav.common.types.identer.AktorId
+import no.nav.common.types.identer.EnhetId
 import no.nav.veilarbaktivitet.aktivitet.domain.PlanlagtMote
 import no.nav.veilarbaktivitet.aktivitet.dto.KanalDTO
 import no.nav.veilarbaktivitet.config.database.Database
 import no.nav.veilarbaktivitet.motesms.MoteNotifikasjon
 import no.nav.veilarbaktivitet.person.Person
 import no.nav.veilarbaktivitet.veilarbdbutil.VeilarbAktivitetSqlParameterSource
+import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
+import java.sql.Timestamp
 import java.time.Duration
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -27,39 +31,31 @@ open class PlanlagteMoterDAO(
             .addValue("avsluttedeStatuser", PlanlagtMote.IKKE_LENGER_PLANLAGT_STATUSER.map { it.name })
         // language=sql
         val sql = """
-            SELECT aktivitet_id, aktor_id, versjon, til_dato
-            FROM planlagte_moter  
-            WHERE aktor_id = :aktorId
+            SELECT A.AKTIVITET_ID, A.AKTOR_ID, A.FRA_DATO, A.KONTORSPERRE_ENHET_ID FROM AKTIVITET A
+            WHERE A.AKTOR_ID = :aktorId AND A.GJELDENDE = 1 AND A.AKTIVITET_TYPE_KODE = 'MOTE'
+            AND A.FRA_DATO > :tidspunkt
+            AND A.HISTORISK_DATO IS NULL
+            AND A.LIVSLOPSTATUS_KODE NOT IN (:avsluttedeStatuser)
+            ORDER BY A.FRA_DATO, A.AKTIVITET_ID
         """.trimIndent()
-        return jdbc.queryForStream(sql, params) { rs, _ ->
-            PlanlagtMote(
-                rs.getLong("aktivitet_id"),
-                Database.hentDato(rs, "til_dato"),
-                rs.getString("KONTORSPERRE_ENHET_ID"),
-            )
-        }.use { it.toList() }
+        return jdbc.queryForStream(sql, params, planlagtMoteRowMapper).use { it.toList() }
     }
 
     fun hentPlanlagteMoterSomErGjennomfort(now: Instant, limit: Int, offset: Int): List<PlanlagtMote> {
-        val params = mapOf(
-            "now" to now,
-            "avsluttedeStatuser" to PlanlagtMote.IKKE_LENGER_PLANLAGT_STATUSER.map { it.name }
-        )
+        val params = MapSqlParameterSource()
+            .addValue("now", Timestamp.from(now))
+            .addValue("limit", limit)
+            .addValue("offset", offset)
         // language=sql
         val sql = """
-            SELECT aktivitet_id, aktor_id, versjon, til_dato 
-            FROM planlagte_moter
-            WHERE til_dato < :now
-            ORDER BY til_dato ASC
+            SELECT A.AKTIVITET_ID, A.AKTOR_ID, A.FRA_DATO, A.KONTORSPERRE_ENHET_ID
+            FROM PLANLAGTE_MOTER P
+            JOIN AKTIVITET A ON A.AKTIVITET_ID = P.AKTIVITET_ID AND A.VERSJON = P.VERSJON
+            WHERE P.FRA_DATO < :now
+            ORDER BY P.FRA_DATO, P.AKTIVITET_ID
+            LIMIT :limit OFFSET :offset
         """.trimIndent()
-        return jdbc.queryForStream(sql, params) { rs, _ ->
-            PlanlagtMote(
-                rs.getLong("AKTIVITET_ID"),
-                Database.hentDato(rs, "FRA_DATO"),
-                rs.getString("KONTORSPERRE_ENHET_ID"),
-            )
-        }
-            .use { it.toList() }
+        return jdbc.query(sql, params, planlagtMoteRowMapper)
     }
 
     open fun hentIkkeFerdigstilteMoterEllerReferater(aktorId: Person.AktorId): List<PlanlagtMote> {
@@ -68,19 +64,13 @@ open class PlanlagteMoterDAO(
             .addValue("avsluttedeStatuser", PlanlagtMote.IKKE_LENGER_PLANLAGT_STATUSER.map { it.name })
         // language=sql
         val sql = """
-            SELECT A.AKTIVITET_ID, A.FRA_DATO, A.KONTORSPERRE_ENHET_ID FROM AKTIVITET A
+            SELECT A.AKTIVITET_ID, A.AKTOR_ID, A.FRA_DATO, A.KONTORSPERRE_ENHET_ID FROM AKTIVITET A
             WHERE A.AKTOR_ID = :aktorId AND A.GJELDENDE = 1 AND A.AKTIVITET_TYPE_KODE IN ('MOTE', 'SAMTALEREFERAT')
             AND A.HISTORISK_DATO IS NULL
             AND A.LIVSLOPSTATUS_KODE NOT IN (:avsluttedeStatuser)
             ORDER BY A.FRA_DATO, A.AKTIVITET_ID
         """.trimIndent()
-        return jdbc.queryForStream(sql, params) { rs, _ ->
-            PlanlagtMote(
-                rs.getLong("AKTIVITET_ID"),
-                Database.hentDato(rs, "FRA_DATO"),
-                rs.getString("KONTORSPERRE_ENHET_ID"),
-            )
-        }.use { it.toList() }
+        return jdbc.queryForStream(sql, params, planlagtMoteRowMapper).use { it.toList() }
     }
 
     fun slettPlanlagtMote(aktivitetId: AktivitetId) {
@@ -89,6 +79,15 @@ open class PlanlagteMoterDAO(
             DELETE FROM planlagte_moter WHERE aktivitet_id = :aktivitetId
         """.trimIndent()
         jdbc.update(sql, params)
+    }
+
+    private val planlagtMoteRowMapper = RowMapper { rs, _ ->
+        PlanlagtMote(
+            aktorId = AktorId.of(rs.getString("AKTOR_ID")),
+            id = rs.getLong("AKTIVITET_ID"),
+            fraDato = Database.hentDato(rs, "FRA_DATO"),
+            kontorsperreEnhetId = rs.getString("KONTORSPERRE_ENHET_ID")?.let { EnhetId.of(it) },
+        )
     }
 
     @Transactional

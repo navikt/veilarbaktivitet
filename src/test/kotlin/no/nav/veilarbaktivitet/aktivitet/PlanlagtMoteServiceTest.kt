@@ -5,14 +5,9 @@ import no.nav.veilarbaktivitet.aktivitet.domain.PlanlagtMote
 import no.nav.veilarbaktivitet.person.Person
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.mockito.kotlin.any
-import org.mockito.kotlin.eq
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoMoreInteractions
-import org.mockito.kotlin.whenever
+import org.mockito.kotlin.*
 import java.time.Instant
-import java.util.Date
+import java.util.*
 
 class PlanlagtMoteServiceTest {
     private val dao = mock<PlanlagteMoterDAO>()
@@ -20,9 +15,12 @@ class PlanlagtMoteServiceTest {
     private val aktorId = Person.aktorId("1234567890123")
     private val fraDato = Date.from(Instant.parse("2026-01-01T12:00:00Z"))
 
+    private fun planlagtMote(id: Long, fraDato: Date, kontorsperreEnhetId: EnhetId? = null) =
+        PlanlagtMote(aktorId.otherAktorId(), id, fraDato, kontorsperreEnhetId)
+
     @Test
     fun `moter uten kontorsperre krever ikke enhetssjekk`() {
-        val mote = PlanlagtMote(1L, fraDato)
+        val mote = planlagtMote(1L, fraDato)
         whenever(dao.hentPlanlagteMoterForPerson(eq(aktorId), any())).thenReturn(listOf(mote))
 
         val resultat = service.hentPlanlagteMoterPersonHarTilgangTil(aktorId) {
@@ -36,10 +34,10 @@ class PlanlagtMoteServiceTest {
     fun `henter alle tilgjengelige moter med ett DAO-oppslag og en sjekk per enhet`() {
         val utenTilgang = EnhetId.of("1234")
         val medTilgang = EnhetId.of("5678")
-        val skjult = PlanlagtMote(1L, fraDato, utenTilgang)
-        val ogsaSkjult = PlanlagtMote(2L, Date(fraDato.time + 60_000), utenTilgang)
-        val synlig = PlanlagtMote(3L, Date(fraDato.time + 120_000), medTilgang)
-        val senere = PlanlagtMote(4L, Date(fraDato.time + 180_000))
+        val skjult = planlagtMote(1L, fraDato, utenTilgang)
+        val ogsaSkjult = planlagtMote(2L, Date(fraDato.time + 60_000), utenTilgang)
+        val synlig = planlagtMote(3L, Date(fraDato.time + 120_000), medTilgang)
+        val senere = planlagtMote(4L, Date(fraDato.time + 180_000))
         whenever(dao.hentPlanlagteMoterForPerson(eq(aktorId), any()))
             .thenReturn(listOf(skjult, ogsaSkjult, synlig, senere))
         val sjekkedeEnheter = mutableListOf<EnhetId>()
@@ -57,7 +55,7 @@ class PlanlagtMoteServiceTest {
 
     @Test
     fun `returnerer tomt nar ingen moter er synlige for person pga kontorsperre`() {
-        val mote = PlanlagtMote(1L, fraDato, EnhetId.of("1234"))
+        val mote = planlagtMote(1L, fraDato, EnhetId.of("1234"))
         whenever(dao.hentPlanlagteMoterForPerson(eq(aktorId), any())).thenReturn(listOf(mote))
 
         val resultat = service.hentPlanlagteMoterPersonHarTilgangTil(aktorId) { false }
@@ -79,8 +77,8 @@ class PlanlagtMoteServiceTest {
     @Test
     fun `henter uferdige moter og referater med startdato for i dag`() {
         val enhet = EnhetId.of("1234")
-        val tidligere = PlanlagtMote(1L, Date.from(Instant.parse("2026-06-01T12:00:00Z")), enhet)
-        val senere = PlanlagtMote(2L, Date.from(Instant.parse("2026-07-02T12:00:00Z")), enhet)
+        val tidligere = planlagtMote(1L, Date.from(Instant.parse("2026-06-01T12:00:00Z")), enhet)
+        val senere = planlagtMote(2L, Date.from(Instant.parse("2026-07-02T12:00:00Z")), enhet)
         whenever(dao.hentIkkeFerdigstilteMoterEllerReferater(aktorId))
             .thenReturn(listOf(tidligere, senere))
 
@@ -92,8 +90,8 @@ class PlanlagtMoteServiceTest {
 
     @Test
     fun `uferdige moter og referater uten kontorsperre krever ikke enhetssjekk`() {
-        val forsteMote = PlanlagtMote(1L, fraDato)
-        val andreMote = PlanlagtMote(2L, Date(fraDato.time + 60_000))
+        val forsteMote = planlagtMote(1L, fraDato)
+        val andreMote = planlagtMote(2L, Date(fraDato.time + 60_000))
         whenever(dao.hentIkkeFerdigstilteMoterEllerReferater(aktorId))
             .thenReturn(listOf(forsteMote, andreMote))
 
@@ -109,11 +107,11 @@ class PlanlagtMoteServiceTest {
     fun `henter bare tilgjengelige uferdige moter og referater med en sjekk per enhet`() {
         val utenTilgang = EnhetId.of("1234")
         val medTilgang = EnhetId.of("5678")
-        val skjultMote = PlanlagtMote(1L, fraDato, utenTilgang)
-        val synligMote = PlanlagtMote(2L, Date(fraDato.time + 160_000), medTilgang)
-        val utenKontorsperretMote = PlanlagtMote(3L, Date(fraDato.time + 120_000))
-        val skjultMote2 = PlanlagtMote(4L, Date(fraDato.time + 180_000), utenTilgang)
-        val synligMote2 = PlanlagtMote(5L, Date(fraDato.time + 240_000), medTilgang)
+        val skjultMote = planlagtMote(1L, fraDato, utenTilgang)
+        val synligMote = planlagtMote(2L, Date(fraDato.time + 160_000), medTilgang)
+        val utenKontorsperretMote = planlagtMote(3L, Date(fraDato.time + 120_000))
+        val skjultMote2 = planlagtMote(4L, Date(fraDato.time + 180_000), utenTilgang)
+        val synligMote2 = planlagtMote(5L, Date(fraDato.time + 240_000), medTilgang)
         whenever(dao.hentIkkeFerdigstilteMoterEllerReferater(aktorId))
             .thenReturn(listOf(skjultMote, synligMote, utenKontorsperretMote, skjultMote2, synligMote2))
         val sjekkedeEnheter = mutableListOf<EnhetId>()
@@ -130,8 +128,8 @@ class PlanlagtMoteServiceTest {
 
     @Test
     fun `returnerer tomt nar veileder ikke har enhetstilgang til uferdige moter eller referater`() {
-        val forsteMote = PlanlagtMote(1L, fraDato, EnhetId.of("1234"))
-        val andreMote = PlanlagtMote(2L, Date(fraDato.time + 60_000), EnhetId.of("5678"))
+        val forsteMote = planlagtMote(1L, fraDato, EnhetId.of("1234"))
+        val andreMote = planlagtMote(2L, Date(fraDato.time + 60_000), EnhetId.of("5678"))
         whenever(dao.hentIkkeFerdigstilteMoterEllerReferater(aktorId))
             .thenReturn(listOf(forsteMote, andreMote))
         val sjekkedeEnheter = mutableListOf<EnhetId>()

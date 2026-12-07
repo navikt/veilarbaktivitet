@@ -1,5 +1,6 @@
 package no.nav.veilarbaktivitet.aktivitet
 
+import no.nav.common.types.identer.EnhetId
 import no.nav.veilarbaktivitet.LocalDatabaseSingleton
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus
@@ -12,7 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import java.time.Instant
-import java.util.Date
+import java.util.*
 import java.util.concurrent.ThreadLocalRandom
 
 class PlanlagteMoterDAOTest {
@@ -48,7 +49,7 @@ class PlanlagteMoterDAOTest {
         if (status == AktivitetStatus.FULLFORT || status == AktivitetStatus.AVBRUTT) {
             assertThat(resultat).isEmpty()
         } else {
-            assertThat(resultat).containsExactly(PlanlagtMote(mote.id, mote.fraDato))
+            assertThat(resultat).containsExactly(planlagtMote(mote))
         }
     }
 
@@ -73,9 +74,9 @@ class PlanlagteMoterDAOTest {
 
         assertThat(planlagteMoterDAO.hentPlanlagteMoterForPerson(aktorId, tidspunkt))
             .containsExactly(
-                PlanlagtMote(neste.id, neste.fraDato),
-                PlanlagtMote(senere.id, senere.fraDato),
-                PlanlagtMote(flyttetMote.id, flyttetMote.fraDato),
+                planlagtMote(neste),
+                planlagtMote(senere),
+                planlagtMote(flyttetMote),
             )
         assertThat(planlagteMoterDAO.hentPlanlagteMoterForPerson(nyAktorId(), tidspunkt))
             .isEmpty()
@@ -103,9 +104,9 @@ class PlanlagteMoterDAOTest {
 
         assertThat(planlagteMoterDAO.hentPlanlagteMoterForPerson(aktorId, tidspunkt))
             .containsExactly(
-                PlanlagtMote(skjult.id, skjult.fraDato, "1234"),
-                PlanlagtMote(ogsaSkjult.id, ogsaSkjult.fraDato, "1234"),
-                PlanlagtMote(synlig.id, synlig.fraDato),
+                planlagtMote(skjult),
+                planlagtMote(ogsaSkjult),
+                planlagtMote(synlig),
             )
     }
 
@@ -119,8 +120,8 @@ class PlanlagteMoterDAOTest {
 
         assertThat(planlagteMoterDAO.hentPlanlagteMoterForPerson(aktorId, tidspunkt))
             .containsExactly(
-                PlanlagtMote(forste.id, forste.fraDato),
-                PlanlagtMote(andre.id, andre.fraDato),
+                planlagtMote(forste),
+                planlagtMote(andre),
             )
     }
 
@@ -148,7 +149,7 @@ class PlanlagteMoterDAOTest {
             assertThat(resultat).isEmpty()
         } else {
             assertThat(resultat).containsExactlyElementsOf(
-                aktiviteter.map { PlanlagtMote(it.id, it.fraDato) }
+                aktiviteter.map { planlagtMote(it) }
             )
         }
     }
@@ -190,11 +191,18 @@ class PlanlagteMoterDAOTest {
 
         assertThat(planlagteMoterDAO.hentIkkeFerdigstilteMoterEllerReferater(aktorId))
             .containsExactlyElementsOf(
-                forventedeAktiviteter.map { PlanlagtMote(it.id, it.fraDato) }
+                forventedeAktiviteter.map { planlagtMote(it) }
             )
         assertThat(planlagteMoterDAO.hentIkkeFerdigstilteMoterEllerReferater(nyAktorId()))
             .isEmpty()
     }
+
+    private fun planlagtMote(aktivitet: AktivitetData) = PlanlagtMote(
+        aktorId = aktivitet.aktorId.otherAktorId(),
+        id = aktivitet.id,
+        fraDato = aktivitet.fraDato,
+        kontorsperreEnhetId = aktivitet.kontorsperreEnhetId?.let { EnhetId.of(it) },
+    )
 
     private fun nyAktorId() = Person.aktorId(
         ThreadLocalRandom.current().nextLong(1_000_000_000_000, 10_000_000_000_000).toString()
