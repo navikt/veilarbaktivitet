@@ -18,7 +18,7 @@ class MoteGjennomFortCronJob(
 
     val batchSize = 500
 
-    @Scheduled(cron = "0 0 2 * * *", zone = "Europe/Oslo")
+    @Scheduled(cron = "0 */2 * * * *", zone = "Europe/Oslo")
     @SchedulerLock(name = "planlagte_moter", lockAtLeastFor = "PT2H", lockAtMostFor = "PT4H")
     fun behandlePlanlagteMoter() {
         handterPlanlagteMoterHvorTidspunktErPassert(Instant.now())
