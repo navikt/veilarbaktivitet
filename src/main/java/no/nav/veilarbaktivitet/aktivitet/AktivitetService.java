@@ -109,9 +109,14 @@ public class AktivitetService {
         return aktivitetDAO.hentAktivitetVersjoner(id);
     }
 
+    @Transactional
     public AktivitetData opprettAktivitetIDB(AktivitetsOpprettelse aktivitet) throws IngenGjeldendePeriodeException {
         var nyAktivivitet = tilAktivitetsData(aktivitet);
         var opprettetAktivitet = aktivitetDAO.opprettNyAktivitet(nyAktivivitet);
+
+        if (opprettetAktivitet.getAktivitetType() == AktivitetTypeData.MOTE && opprettetAktivitet.getFraDato() != null) {
+            planlagteMoterDAO.lagrePlanlagtMote(opprettetAktivitet);
+        }
 
         if (TYPER_SOM_OPPDATERER_SISTE_AKTIVITET_MELDING.contains(opprettetAktivitet.getAktivitetType())) {
             oversiktenService.lagreOppdaterSisteMøteMelding(opprettetAktivitet.getAktorId());

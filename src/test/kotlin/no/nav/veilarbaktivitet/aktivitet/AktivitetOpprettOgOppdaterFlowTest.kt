@@ -1,7 +1,6 @@
 package no.nav.veilarbaktivitet.aktivitet
 
 import no.nav.common.client.aktoroppslag.AktorOppslagClient
-import no.nav.common.types.identer.AktorId
 import no.nav.common.types.identer.EnhetId
 import no.nav.common.types.identer.Fnr
 import no.nav.common.types.identer.NavIdent
@@ -180,6 +179,20 @@ class AktivitetOpprettOgOppdaterFlowTest {
     @Nested
     inner class SisteMoteTilOversikten {
 
+        @Test
+        fun `oppretting av fremtidig mote legger møtet i møtekø`() {
+            setupNavBrukerContext()
+            val tidspunkt = Date.from(ZonedDateTime.now().plusDays(1).toInstant())
+            val dto = baseDtoMedUnikeVerdier(AktivitetTypeDTO.MOTE).setFraDato(tidspunkt)
+            stubOpprettNyAktivitetReturnsInput()
+
+            controller.opprettNyAktivitetPaOppfolgingsPeriode(dto, false)
+
+            val captor = argumentCaptor<AktivitetData>()
+            verify(planlagteMoterDAO).lagrePlanlagtMote(captor.capture())
+            assertThat(captor.lastValue.fraDato).isEqualTo(tidspunkt)
+        }
+
         @ParameterizedTest
         @EnumSource(value = AktivitetTypeDTO::class, names = ["MOTE", "SAMTALEREFERAT"])
         fun `oppretting av mote eller samtalereferat oppdaterer siste mote i oversikten`(type: AktivitetTypeDTO) {
@@ -192,6 +205,9 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val captor = argumentCaptor< Person.AktorId>()
             verify(oversiktenService).lagreOppdaterSisteMøteMelding(captor.capture())
             assertThat(captor.lastValue.get()).isEqualTo(KJENT_AKTOR_ID.get())
+            if (type == AktivitetTypeDTO.SAMTALEREFERAT) {
+                verifyNoInteractions(planlagteMoterDAO)
+            }
         }
 
         @ParameterizedTest

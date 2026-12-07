@@ -34,6 +34,50 @@ class PlanlagteMoterDAOTest {
             .withFraDato(fraDatoIMinutterFraNå?.let { Date(tidspunkt.time + it * 60_000) })
     }
 
+    fun `mote med passert starttidspunkt ligger i kø og fjerner det etter behandling`() {
+        val mote = dao.opprettNyAktivitet(mote(-1))
+
+        planlagteMoterDAO.lagrePlanlagtMote(mote)
+
+        assertThat(
+            planlagteMoterDAO.hentPlanlagteMoterSomErGjennomfort(tidspunkt.toInstant(), 500, 0)
+                .filter { it.id == mote.id }
+        ).containsExactly(planlagtMote(mote))
+
+        val lagretVersjon = jdbc.queryForObject(
+            "SELECT versjon FROM planlagte_moter WHERE aktivitet_id = :id AND aktor_id = :aktorId",
+            mapOf("id" to mote.id, "aktorId" to aktorId.get()),
+            Long::class.java,
+        )
+        assertThat(lagretVersjon).isEqualTo(mote.versjon)
+
+        planlagteMoterDAO.slettPlanlagtMote(mote.id)
+
+        assertThat(jdbc.queryForObject(
+            "SELECT count(*) FROM planlagte_moter WHERE aktivitet_id = :id",
+            mapOf("id" to mote.id),
+            Long::class.java,
+        )).isZero()
+    }
+
+    @Test
+    fun `fremtidig mote lagres i ko men hentes ikke for tidspunktet passerer`() {
+        val mote = dao.opprettNyAktivitet(mote(1))
+        planlagteMoterDAO.lagrePlanlagtMote(mote)
+
+        assertThat(
+            planlagteMoterDAO.hentPlanlagteMoterSomErGjennomfort(tidspunkt.toInstant(), 500, 0)
+                .filter { it.id == mote.id }
+        ).isEmpty()
+        assertThat(
+            planlagteMoterDAO.hentPlanlagteMoterSomErGjennomfort(
+                mote.fraDato.toInstant().plusSeconds(1), 500, 0
+            ).filter { it.id == mote.id }
+        ).containsExactly(planlagtMote(mote))
+
+        planlagteMoterDAO.slettPlanlagtMote(mote.id)
+    }
+
     @ParameterizedTest
     @EnumSource(AktivitetStatus::class)
     fun `bare moter i en ikke-ferdig status teller som planlagt`(status: AktivitetStatus) {

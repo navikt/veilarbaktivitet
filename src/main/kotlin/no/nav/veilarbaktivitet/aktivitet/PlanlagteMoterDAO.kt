@@ -2,6 +2,7 @@ package no.nav.veilarbaktivitet.aktivitet
 
 import no.nav.common.types.identer.AktorId
 import no.nav.common.types.identer.EnhetId
+import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData
 import no.nav.veilarbaktivitet.aktivitet.domain.PlanlagtMote
 import no.nav.veilarbaktivitet.aktivitet.dto.KanalDTO
 import no.nav.veilarbaktivitet.config.database.Database
@@ -23,6 +24,20 @@ import java.util.*
 open class PlanlagteMoterDAO(
     private val jdbc: NamedParameterJdbcTemplate,
 ) {
+
+    open fun lagrePlanlagtMote(aktivitet: AktivitetData) {
+        val params = MapSqlParameterSource()
+            .addValue("aktivitetId", aktivitet.id)
+            .addValue("aktorId", aktivitet.aktorId.get())
+            .addValue("versjon", aktivitet.versjon)
+            .addValue("fraDato", aktivitet.fraDato)
+        // language=sql
+        val sql = """
+            INSERT INTO planlagte_moter (aktivitet_id, aktor_id, versjon, fra_dato)
+            VALUES (:aktivitetId, :aktorId, :versjon, :fraDato)
+        """.trimIndent()
+        jdbc.update(sql, params)
+    }
 
     open fun hentPlanlagteMoterForPerson(aktorId: Person.AktorId, tidspunkt: Date): List<PlanlagtMote> {
         val params = MapSqlParameterSource()
