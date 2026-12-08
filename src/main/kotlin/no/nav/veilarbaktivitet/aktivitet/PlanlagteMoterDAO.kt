@@ -5,6 +5,7 @@ import no.nav.common.types.identer.EnhetId
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData
 import no.nav.veilarbaktivitet.aktivitet.domain.PlanlagtMote
 import no.nav.veilarbaktivitet.aktivitet.dto.KanalDTO
+import no.nav.veilarbaktivitet.aktivitet.planlagteMoter.PlanlagtMoteIKo
 import no.nav.veilarbaktivitet.config.database.Database
 import no.nav.veilarbaktivitet.motesms.MoteNotifikasjon
 import no.nav.veilarbaktivitet.person.Person
@@ -61,21 +62,35 @@ open class PlanlagteMoterDAO(
         return jdbc.queryForStream(sql, params, planlagtMoteRowMapper).use { it.toList() }
     }
 
-    fun hentPlanlagteMoterSomErGjennomfort(now: Instant, limit: Int, offset: Int): List<PlanlagtMote> {
+    fun hentPlanlagteMoterSomErGjennomfort(
+        now: Instant,
+        limit: Int,
+        sistLesteMote: PlanlagtMoteIKo? = null,
+    ): List<PlanlagtMoteIKo> {
         val params = MapSqlParameterSource()
             .addValue("now", Timestamp.from(now))
             .addValue("limit", limit)
-            .addValue("offset", offset)
+        val etterSistLesteMøteFilter = if (sistLesteMote == null) "" else {
+            params.addValue("sisteFraDato", Timestamp.from(sistLesteMote.fraDato))
+                .addValue("sisteId", sistLesteMote.id)
+            "AND (P.FRA_DATO, P.AKTIVITET_ID) > (:sisteFraDato, :sisteId)"
+        }
         // language=sql
         val sql = """
-            SELECT A.AKTIVITET_ID, A.AKTOR_ID, A.FRA_DATO, A.KONTORSPERRE_ENHET_ID
+            SELECT P.AKTIVITET_ID, P.AKTOR_ID, P.FRA_DATO
             FROM PLANLAGTE_MOTER P
-            JOIN AKTIVITET A ON A.AKTIVITET_ID = P.AKTIVITET_ID AND A.VERSJON = P.VERSJON
             WHERE P.FRA_DATO < :now
+            $etterSistLesteMøteFilter
             ORDER BY P.FRA_DATO, P.AKTIVITET_ID
-            LIMIT :limit OFFSET :offset
+            LIMIT :limit
         """.trimIndent()
-        return jdbc.query(sql, params, planlagtMoteRowMapper)
+        return jdbc.query(sql, params) { rs, _ ->
+            PlanlagtMoteIKo(
+                aktorId = Person.aktorId(rs.getString("AKTOR_ID")),
+                id = rs.getLong("AKTIVITET_ID"),
+                fraDato = rs.getTimestamp("FRA_DATO").toInstant(),
+            )
+        }
     }
 
     open fun hentIkkeFerdigstilteMoterEllerReferater(aktorId: Person.AktorId): List<PlanlagtMote> {
