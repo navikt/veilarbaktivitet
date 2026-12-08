@@ -667,6 +667,7 @@ public class AktivitetDAO {
                           AND A.aktivitet_type_kode IN ('MOTE', 'SAMTALEREFERAT') 
                           AND A.gjeldende = 1
                           AND A.historisk_dato IS NULL
+                          AND A.fra_dato IS NOT NULL
                           AND A.livslopstatus_kode NOT IN ('AVBRUTT')
                         """,
                 new MapSqlParameterSource().addValue("aktorId", aktorId.get()),

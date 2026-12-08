@@ -77,6 +77,21 @@ class SisteKontaktpunktBackfillDatabaseTest {
     }
 
     @Test
+    fun `møter og samtalereferater uten startdato blokkerer ikke backfill`() {
+        val person = nyPerson()
+        aktivitet(person, null)
+        aktivitet(person, null, AktivitetTypeData.SAMTALEREFERAT)
+        val neste = aktivitet(person, tidspunkt.plus(1, ChronoUnit.DAYS))
+
+        assertThat(service.backfillPerson(person)).isTrue()
+
+        assertThat(koIds(person)).containsExactly(neste.id)
+        assertThat(antallFullfort(person)).isEqualTo(1)
+        assertThat(antallMeldinger(person)).isEqualTo(1)
+        assertThat(melding(person).get("nestePlanlagteMote").get("id").asLong()).isEqualTo(neste.id)
+    }
+
+    @Test
     fun `personer med bare samtalereferat eller bare fremtidige møter får også melding`() {
         val medReferat = nyPerson()
         val referat = aktivitet(
