@@ -20,7 +20,7 @@ class MoteGjennomFortCronJob(
     private val log = LoggerFactory.getLogger(javaClass)
     val batchSize = 500
 
-    @Scheduled(cron = "0 */2 * * * *", zone = "Europe/Oslo")
+    @Scheduled(cron = "0 0 2 * * *", zone = "Europe/Oslo")
     @SchedulerLock(name = "planlagte_moter", lockAtLeastFor = "PT1M", lockAtMostFor = "PT4H") // TODO: endre til lockAtLeastFor = "PT2H" før prodsetting
     fun behandlePlanlagteMoter() {
         handterPlanlagteMoterHvorTidspunktErPassert(Instant.now())
