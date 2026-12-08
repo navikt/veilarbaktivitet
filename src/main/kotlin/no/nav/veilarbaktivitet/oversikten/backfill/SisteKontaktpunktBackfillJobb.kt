@@ -17,7 +17,7 @@ class SisteKontaktpunktBackfillJobb(
     private val log = LoggerFactory.getLogger(javaClass)
     private val batchSize = 500
 
-    @Scheduled(cron = "0 */15 * * * *", zone = "Europe/Oslo")
+    @Scheduled(cron = "0 */10 * * * *", zone = "Europe/Oslo")
     @SchedulerLock(name = "backfill_siste_kontaktpunkt", lockAtMostFor = "PT10M")
     fun backfillSisteKontaktpunkt() {
         backfillFremTil(Instant.now().plus(Duration.ofMinutes(9)))
