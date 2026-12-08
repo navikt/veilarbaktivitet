@@ -27,6 +27,7 @@ public class DbTestUtils {
             "MOTE",
             "BEHANDLING",
             "EKSTERNAKTIVITET",
+            "PLANLAGTE_MOTER",
             "AKTIVITET",
             "FORHAANDSORIENTERING",
             "SHEDLOCK",

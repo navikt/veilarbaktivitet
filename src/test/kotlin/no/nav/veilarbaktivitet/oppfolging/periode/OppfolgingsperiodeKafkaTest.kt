@@ -141,6 +141,39 @@ internal class OppfolgingsperiodeKafkaTest : SpringBootTestBase() {
     }
 
     @Test
+    fun `slutt på oppfølgingsperiode sletter planlagte møter for perioden`() {
+        val bruker = navMockService.createHappyBruker()
+        val annenBruker = navMockService.createHappyBruker()
+        val tidspunkt = ZonedDateTime.now().plusDays(1)
+
+        fun opprettMote(person: MockBruker) = aktivitetTestService.opprettAktivitetViaHttp(
+            person,
+            navMockService.createVeileder(person),
+            AktivitetDtoTestBuilder.nyAktivitet(AktivitetTypeDTO.MOTE)
+                .setOppfolgingsperiodeId(person.oppfolgingsperiodeId)
+                .setFraDato(Date.from(tidspunkt.toInstant()))
+                .setTilDato(Date.from(tidspunkt.plusHours(1).toInstant()))
+        )
+
+        val mote = opprettMote(bruker)
+        val annetMote = opprettMote(annenBruker)
+        val ids = listOf(mote.id.toLong(), annetMote.id.toLong())
+        fun lagredeMoter() = namedParameterJdbcTemplate.queryForList(
+            "SELECT aktivitet_id FROM planlagte_moter WHERE aktivitet_id IN (:ids)",
+            mapOf("ids" to ids),
+            Long::class.java,
+        )
+        assertThat(lagredeMoter()).containsExactlyInAnyOrderElementsOf(ids)
+
+        val avsluttet = avsluttGjeldendePeriode(bruker)
+        sendOppfolgingsperiode(avsluttet)
+        sendOppfolgingsperiode(avsluttet)
+
+        assertThat(lagredeMoter()).containsExactly(annetMote.id.toLong())
+        assertThat(aktivitetDAO.hentAktivitet(mote.id.toLong()).historiskDato).isNotNull()
+    }
+
+    @Test
     fun `slutt på oppfølgingsperiode skal sende tombstone for siste-aktivitet på bruker`() {
         val bruker = navMockService.createHappyBruker()
 
