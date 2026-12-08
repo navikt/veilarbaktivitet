@@ -24,7 +24,9 @@ class SisteKontaktpunktBackfillJobb(
     }
 
     fun backfillFremTil(stoppTidspunkt: Instant) {
+        log.info("Starter backfill av siste kontaktpunkt")
         var sistLesteAktorId: String? = null
+        var antallBehandlet = 0
         var antallFullfort = 0
         var antallFeilet = 0
         while (Instant.now().isBefore(stoppTidspunkt)) {
@@ -38,9 +40,19 @@ class SisteKontaktpunktBackfillJobb(
                     antallFeilet++
                     log.error("Backfill feilet for periode ${person.oppfolgingsperiodeId}; forsøkes igjen ved neste kjøring", e)
                 }
+                antallBehandlet++
+                if (antallBehandlet % 1000 == 0) {
+                    log.info(
+                        "Backfill siste kontaktpunkt underveis: {} behandlet, {} fullført, {} feilet, {} hoppet over i denne kjøringen",
+                        antallBehandlet, antallFullfort, antallFeilet, antallBehandlet - antallFullfort - antallFeilet,
+                    )
+                }
             }
             sistLesteAktorId = personer.last().aktorId.get()
         }
-        log.info("Backfill siste kontaktpunkt: {} fullført, {} feilet", antallFullfort, antallFeilet)
+        log.info(
+            "Backfill siste kontaktpunkt avsluttet: {} behandlet, {} fullført, {} feilet, {} hoppet over i denne kjøringen",
+            antallBehandlet, antallFullfort, antallFeilet, antallBehandlet - antallFullfort - antallFeilet,
+        )
     }
 }

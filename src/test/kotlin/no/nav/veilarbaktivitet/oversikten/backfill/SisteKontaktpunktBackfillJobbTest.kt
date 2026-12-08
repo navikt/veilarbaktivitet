@@ -1,12 +1,16 @@
 package no.nav.veilarbaktivitet.oversikten.backfill
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
 import no.nav.veilarbaktivitet.person.Person
+import no.nav.veilarbaktivitet.util.MemoryLoggerAppender
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.*
+import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
 import java.time.Instant
 import java.util.UUID
@@ -27,6 +31,45 @@ class SisteKontaktpunktBackfillJobbTest {
             assertEquals(markør, kall.getArgument<String?>(0), "Feil markør ved sidehenting")
             assertEquals(500, kall.getArgument<Int>(1))
             personer
+        }
+    }
+
+    @Test
+    fun `logger start fremdrift etter tusen personer og sluttstatus per kjøring`() {
+        val personer = (1L..1001L).map(::person)
+        forventSider(
+            null to personer.take(500),
+            personer[499].aktorId.get() to personer.subList(500, 1000),
+            personer[999].aktorId.get() to listOf(personer.last()),
+            personer.last().aktorId.get() to emptyList(),
+        )
+        var antallForsok = 0
+        whenever(service.backfillPerson(any())).thenAnswer {
+            when (++antallForsok) {
+                1 -> false
+                2 -> throw DataIntegrityViolationException("Kunne ikke lagre")
+                else -> true
+            }
+        }
+        val logger = LoggerFactory.getLogger(SisteKontaktpunktBackfillJobb::class.java) as Logger
+        val opprinneligNiva = logger.level
+        val appender = MemoryLoggerAppender.getMemoryAppenderForLogger(logger.name)
+        try {
+            jobb.backfillFremTil(Instant.MAX)
+
+            val meldinger = appender.loggedEvents.filter { it.level == Level.INFO }.map { it.formattedMessage }
+            assertEquals(
+                listOf(
+                    "Starter backfill av siste kontaktpunkt",
+                    "Backfill siste kontaktpunkt underveis: 1000 behandlet, 998 fullført, 1 feilet, 1 hoppet over i denne kjøringen",
+                    "Backfill siste kontaktpunkt avsluttet: 1001 behandlet, 999 fullført, 1 feilet, 1 hoppet over i denne kjøringen",
+                ),
+                meldinger,
+            )
+        } finally {
+            logger.detachAppender(appender)
+            appender.stop()
+            logger.level = opprinneligNiva
         }
     }
 
