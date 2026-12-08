@@ -89,9 +89,8 @@ produsert av veilarbaktivitet. Verdien er JSON (<code>SisteAktivitetDto</code>) 
 <li>Kun aktiviteter av type <code>MOTE</code> og <code>SAMTALEREFERAT</code> som er gjeldende (<code>gjeldende=1</code>), ikke historiske
 (<code>historisk_dato IS NULL</code>) og ikke har status <code>AVBRUTT</code>, regnes med.
 Status <code>FULLFORT</code> utelukker ikke aktiviteten. Kontorsperrede aktiviteter er også med.</li>
-<li><code>sisteSamtalereferat</code>: samtalereferatet med tidligst <code>tidspunkt</code> (fra-dato); null om ingen.
-Merk at dagens implementasjon velger det eldste, til tross for feltnavnet. Det filtreres ikke
-på om tidspunktet er passert eller om referatteksten er publisert.</li>
+<li><code>sisteSamtalereferat</code>: samtalereferatet med senest <code>tidspunkt</code> (fra-dato); null om ingen.
+Det filtreres ikke på om tidspunktet er passert eller om referatteksten er publisert.</li>
 <li><code>sisteGjennomforteMote</code>: møtet med senest <code>tidspunkt</code> strengt før tidspunktet oppsummeringen
 beregnes; null om ingen. Dette avgjøres av fra-dato, ikke status <code>FULLFORT</code> eller til-dato.
 Et møte som har startet, men ennå ikke er ferdig, kan derfor være med her.</li>
@@ -320,8 +319,8 @@ object,null
         </div>
 
         
-          <div class="text-sm markdown"><p>Samtalereferatet med tidligst fra-dato blant gjeldende, ikke historiske og ikke avbrutte
-samtalereferat. Dagens implementasjon velger det eldste, til tross for feltnavnet.
+          <div class="text-sm markdown"><p>Samtalereferatet med senest fra-dato blant gjeldende, ikke historiske og ikke avbrutte
+samtalereferat.
 Verken passert fra-dato eller publisert referattekst er et krav. null om ingen finnes.</p>
 </div>
         
