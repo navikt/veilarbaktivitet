@@ -307,6 +307,8 @@ class LestAktivitetServiceTest {
                 aktivitet.getStillingsSoekAktivitetData()
         );
 
+        when(aktivitetDAO.oppdaterAktivitet(any(AktivitetData.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
         aktivitetService.oppdaterAktivitet(aktivitet, endring);
 
         captureOppdaterAktivitetWithDateArgument();
