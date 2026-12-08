@@ -18,12 +18,11 @@ import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.spy
-import org.springframework.dao.DataAccessException
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.jdbc.datasource.DataSourceTransactionManager
+import org.springframework.jdbc.datasource.SingleConnectionDataSource
 import org.springframework.transaction.support.TransactionTemplate
-import java.sql.SQLException
 import java.sql.Timestamp
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -247,32 +246,80 @@ class SisteKontaktpunktBackfillDatabaseTest {
     }
 
     @Test
-    fun `låst aktivitet avbryter transaksjonen og personen kan forsøkes igjen senere`() {
+    fun `backfill kan behandle en aktivitet mens den er låst for oppdatering`() {
         val person = nyPerson()
         val mote = aktivitet(person, tidspunkt.plus(1, ChronoUnit.DAYS))
         dataSource.connection.use { connection ->
             connection.autoCommit = false
             try {
                 connection.prepareStatement(
-                    "SELECT aktivitet_id FROM aktivitet WHERE aktivitet_id = ? AND gjeldende = 1 FOR UPDATE"
+                    "SELECT aktivitet_id FROM aktivitet WHERE aktivitet_id = ? AND gjeldende = 1 FOR NO KEY UPDATE"
                 ).use { statement ->
                     statement.setLong(1, mote.id)
                     statement.executeQuery().use { assertThat(it.next()).isTrue() }
                 }
 
-                val feil = assertThrows<DataAccessException> { service.backfillPerson(person) }
-                assertThat(feil.mostSpecificCause).isInstanceOfSatisfying(SQLException::class.java) {
-                    assertThat(it.sqlState).isEqualTo("55P03")
-                }
-                assertThat(koIds(person)).isEmpty()
-                assertThat(antallMeldinger(person)).isZero()
-                assertThat(antallFullfort(person)).isZero()
+                assertThat(service.backfillPerson(person)).isTrue()
+                assertThat(koIds(person)).containsExactly(mote.id)
+                assertThat(antallMeldinger(person)).isEqualTo(1)
+                assertThat(antallFullfort(person)).isEqualTo(1)
             } finally {
                 connection.rollback()
             }
         }
+    }
 
-        assertThat(service.backfillPerson(person)).isTrue()
+    @Test
+    fun `aktivitet kan oppdateres mens backfill holder transaksjonen åpen`() {
+        val person = nyPerson()
+        val mote = aktivitet(person, tidspunkt.plus(1, ChronoUnit.DAYS))
+
+        transaction.executeWithoutResult {
+            assertThat(service.backfillPerson(person)).isTrue()
+
+            dataSource.connection.use { connection ->
+                connection.autoCommit = false
+                try {
+                    connection.createStatement().use { statement ->
+                        statement.execute("SET LOCAL lock_timeout = '2s'")
+                    }
+                    val annenJdbc = NamedParameterJdbcTemplate(SingleConnectionDataSource(connection, true))
+                    val oppdatert = AktivitetDAO(annenJdbc).oppdaterAktivitet(
+                        mote.withBeskrivelse("Endret mens backfill pågår")
+                    )
+                    assertThat(oppdatert.beskrivelse).isEqualTo("Endret mens backfill pågår")
+                } finally {
+                    connection.rollback()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `oppfølging kan avsluttes mens backfill holder transaksjonen åpen`() {
+        val person = nyPerson()
+        aktivitet(person, tidspunkt.plus(1, ChronoUnit.DAYS))
+
+        transaction.executeWithoutResult {
+            assertThat(service.backfillPerson(person)).isTrue()
+
+            dataSource.connection.use { connection ->
+                connection.autoCommit = false
+                try {
+                    connection.createStatement().use { statement ->
+                        statement.execute("SET LOCAL lock_timeout = '2s'")
+                    }
+                    connection.prepareStatement(
+                        "UPDATE siste_oppfolgingsperiode SET sluttdato = current_timestamp WHERE aktorid = ?"
+                    ).use { statement ->
+                        statement.setString(1, person.aktorId.get())
+                        assertThat(statement.executeUpdate()).isEqualTo(1)
+                    }
+                } finally {
+                    connection.rollback()
+                }
+            }
+        }
     }
 
     private fun nyPerson(aktiv: Boolean = true): PersonTilKontaktpunktBackfill {

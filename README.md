@@ -40,7 +40,10 @@ Fullført betyr lagret i outbox, ikke nødvendigvis levert til Kafka.
 
 Feilende personer forsøkes igjen ved neste kjøring. Fremdriften overlever omstarter,
 og en ny oppfølgingsperiode kan behandles selv om personen er backfillet tidligere.
-Avsluttede eller erstattede perioder hoppes over. Låste perioder eller aktiviteter forsøkes igjen senere.
+Perioder som er avsluttet eller erstattet ved kontrollen, hoppes over.
+Backfill tar ikke eksplisitte radlåser på aktiviteter eller oppfølgingsperioder.
+Brukeroppdateringer prioriteres, selv om samtidige endringer eller periodeavslutning kan gi
+et utdatert øyeblikksbilde i backfill.
 Ingen datogrense på siste aktivitetsendring brukes.
 
 Når backfill er ferdig, deaktiveres jobben ved å fjerne miljøvariabelen eller sette den til `false`.

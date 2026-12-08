@@ -168,10 +168,9 @@ public class AktivitetDAO {
     public AktivitetData oppdaterAktivitet(AktivitetData aktivitet) {
         long aktivitetId = aktivitet.getId();
         SqlParameterSource selectGjeldendeParams = new MapSqlParameterSource(AKTIVITETID, aktivitetId);
-        // Denne 'select for update' sørger for å låse gjeldende versjon for å hindre race-conditions
-        // slik at ikke flere kan oppdatere samme aktivitet samtidig.
+        // Lås mot samtidige endringer, men tillat fremmednøkkelkontroller ved kølegging av møter.
         //language=SQL
-        long gjeldendeVersjon = namedParameterJdbcTemplate.queryForObject("SELECT VERSJON FROM AKTIVITET where aktivitet_id = :aktivitet_id AND gjeldende=1 FOR UPDATE NOWAIT", selectGjeldendeParams, Long.class);
+        long gjeldendeVersjon = namedParameterJdbcTemplate.queryForObject("SELECT VERSJON FROM AKTIVITET where aktivitet_id = :aktivitet_id AND gjeldende=1 FOR NO KEY UPDATE NOWAIT", selectGjeldendeParams, Long.class);
         if (aktivitet.getVersjon() != gjeldendeVersjon) {
             log.warn("Forsøker å oppdatere en utdatert aktivitet! aktitetsversjon: {} - gjeldende versjon: {}", aktivitet.getVersjon(), gjeldendeVersjon);
             throw new EndringAvUtdatertVersjonException("Forsøker å oppdatere en utdatert aktivitetsversjon.");

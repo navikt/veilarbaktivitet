@@ -16,11 +16,10 @@ class SisteKontaktpunktBackfillService(
 
     fun backfillPerson(person: PersonTilKontaktpunktBackfill): Boolean =
         checkNotNull(transaction.execute {
-            if (!repository.lasAktivPeriodeSomIkkeErBackfillet(person)) {
+            if (!repository.erAktivPeriodeSomIkkeErBackfillet(person)) {
                 log.info("Hopper over backfill for avsluttet, erstattet eller ferdig behandlet periode {}", person.oppfolgingsperiodeId)
                 return@execute false
             }
-            repository.lasKontaktpunkter(person.aktorId)
             repository.leggManglendeFremtidigeMoterIKo(person.aktorId, Instant.now())
             oversiktenService.lagreOppdaterSisteMøteMelding(person.aktorId)
             repository.markerSomFullfort(person)

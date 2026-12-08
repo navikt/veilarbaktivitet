@@ -30,8 +30,8 @@ class SisteKontaktpunktBackfillServiceTest {
     private val person = PersonTilKontaktpunktBackfill(Person.aktorId("1000000000001"), UUID.randomUUID())
 
     @Test
-    fun `låser perioden og aktivitetene før køfylling og outbox og markerer fremdrift før commit`() {
-        whenever(repository.lasAktivPeriodeSomIkkeErBackfillet(person)).thenReturn(true)
+    fun `kontrollerer perioden før køfylling og outbox og markerer fremdrift før commit`() {
+        whenever(repository.erAktivPeriodeSomIkkeErBackfillet(person)).thenReturn(true)
         val før = Instant.now()
 
         assertTrue(service.backfillPerson(person))
@@ -40,8 +40,7 @@ class SisteKontaktpunktBackfillServiceTest {
         val tidspunkt = argumentCaptor<Instant>()
         val rekkefølge = inOrder(transactionManager, repository, oversiktenService)
         rekkefølge.verify(transactionManager).getTransaction(any())
-        rekkefølge.verify(repository).lasAktivPeriodeSomIkkeErBackfillet(person)
-        rekkefølge.verify(repository).lasKontaktpunkter(person.aktorId)
+        rekkefølge.verify(repository).erAktivPeriodeSomIkkeErBackfillet(person)
         rekkefølge.verify(repository).leggManglendeFremtidigeMoterIKo(eq(person.aktorId), tidspunkt.capture())
         rekkefølge.verify(oversiktenService).lagreOppdaterSisteMøteMelding(person.aktorId)
         rekkefølge.verify(repository).markerSomFullfort(person)
@@ -53,14 +52,14 @@ class SisteKontaktpunktBackfillServiceTest {
     }
 
     @Test
-    fun `hopper over avsluttet erstattet eller allerede fullført periode når periodelåsen returnerer false`() {
-        whenever(repository.lasAktivPeriodeSomIkkeErBackfillet(person)).thenReturn(false)
+    fun `hopper over avsluttet erstattet eller allerede fullført periode`() {
+        whenever(repository.erAktivPeriodeSomIkkeErBackfillet(person)).thenReturn(false)
 
         assertFalse(service.backfillPerson(person))
 
         val rekkefølge = inOrder(transactionManager, repository)
         rekkefølge.verify(transactionManager).getTransaction(any())
-        rekkefølge.verify(repository).lasAktivPeriodeSomIkkeErBackfillet(person)
+        rekkefølge.verify(repository).erAktivPeriodeSomIkkeErBackfillet(person)
         rekkefølge.verify(transactionManager).commit(transaksjonsstatus)
         verifyNoInteractions(oversiktenService)
         verifyNoMoreInteractions(repository, transactionManager)
@@ -68,7 +67,7 @@ class SisteKontaktpunktBackfillServiceTest {
 
     @Test
     fun `outboxfeil utløser rollback uten å markere fremdrift eller returnere suksess`() {
-        whenever(repository.lasAktivPeriodeSomIkkeErBackfillet(person)).thenReturn(true)
+        whenever(repository.erAktivPeriodeSomIkkeErBackfillet(person)).thenReturn(true)
         val feil = DataIntegrityViolationException("Kunne ikke lagre i outbox")
         doThrow(feil).whenever(oversiktenService).lagreOppdaterSisteMøteMelding(person.aktorId)
 
@@ -77,8 +76,7 @@ class SisteKontaktpunktBackfillServiceTest {
         assertSame(feil, kastet)
         val rekkefølge = inOrder(transactionManager, repository, oversiktenService)
         rekkefølge.verify(transactionManager).getTransaction(any())
-        rekkefølge.verify(repository).lasAktivPeriodeSomIkkeErBackfillet(person)
-        rekkefølge.verify(repository).lasKontaktpunkter(person.aktorId)
+        rekkefølge.verify(repository).erAktivPeriodeSomIkkeErBackfillet(person)
         rekkefølge.verify(repository).leggManglendeFremtidigeMoterIKo(eq(person.aktorId), any())
         rekkefølge.verify(oversiktenService).lagreOppdaterSisteMøteMelding(person.aktorId)
         rekkefølge.verify(transactionManager).rollback(transaksjonsstatus)
@@ -89,7 +87,7 @@ class SisteKontaktpunktBackfillServiceTest {
 
     @Test
     fun `feil ved fremdriftsmarkering etter outbox utløser rollback uten å returnere suksess`() {
-        whenever(repository.lasAktivPeriodeSomIkkeErBackfillet(person)).thenReturn(true)
+        whenever(repository.erAktivPeriodeSomIkkeErBackfillet(person)).thenReturn(true)
         val feil = DataIntegrityViolationException("Kunne ikke markere som fullført")
         doThrow(feil).whenever(repository).markerSomFullfort(person)
 
@@ -98,8 +96,7 @@ class SisteKontaktpunktBackfillServiceTest {
         assertSame(feil, kastet)
         val rekkefølge = inOrder(transactionManager, repository, oversiktenService)
         rekkefølge.verify(transactionManager).getTransaction(any())
-        rekkefølge.verify(repository).lasAktivPeriodeSomIkkeErBackfillet(person)
-        rekkefølge.verify(repository).lasKontaktpunkter(person.aktorId)
+        rekkefølge.verify(repository).erAktivPeriodeSomIkkeErBackfillet(person)
         rekkefølge.verify(repository).leggManglendeFremtidigeMoterIKo(eq(person.aktorId), any())
         rekkefølge.verify(oversiktenService).lagreOppdaterSisteMøteMelding(person.aktorId)
         rekkefølge.verify(repository).markerSomFullfort(person)

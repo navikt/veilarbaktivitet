@@ -52,7 +52,7 @@ class SisteKontaktpunktBackfillRepository(
         }
     }
 
-    fun lasAktivPeriodeSomIkkeErBackfillet(person: PersonTilKontaktpunktBackfill): Boolean {
+    fun erAktivPeriodeSomIkkeErBackfillet(person: PersonTilKontaktpunktBackfill): Boolean {
         val sql = """
             SELECT P.aktorid
             FROM siste_oppfolgingsperiode P
@@ -62,21 +62,8 @@ class SisteKontaktpunktBackfillRepository(
                   SELECT 1 FROM siste_kontaktpunkt_backfill B
                   WHERE B.aktor_id = P.aktorid AND B.oppfolgingsperiode_id = P.periode_uuid
               )
-            FOR UPDATE OF P NOWAIT
         """.trimIndent()
         return jdbc.query(sql, person.params()) { rs, _ -> rs.getString("aktorid") }.isNotEmpty()
-    }
-
-    fun lasKontaktpunkter(aktorId: Person.AktorId) {
-        // Samme radlås som ordinære aktivitetsendringer, før køfylling og beregning av meldingen.
-        val sql = """
-            SELECT aktivitet_id FROM aktivitet
-            WHERE aktor_id = :aktorId AND gjeldende = 1
-              AND aktivitet_type_kode IN ('MOTE', 'SAMTALEREFERAT')
-            ORDER BY aktivitet_id
-            FOR UPDATE NOWAIT
-        """.trimIndent()
-        jdbc.query(sql, mapOf("aktorId" to aktorId.get())) { rs, _ -> rs.getLong("aktivitet_id") }
     }
 
     fun leggManglendeFremtidigeMoterIKo(aktorId: Person.AktorId, tidspunkt: Instant): Int {
