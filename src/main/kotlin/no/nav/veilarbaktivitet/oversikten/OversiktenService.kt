@@ -148,15 +148,15 @@ fun List<AktivitetsplanMote>.finnTidspunkter(): SisteAktivitetDto? {
     if (this.isEmpty()) return null
     val now = Instant.now()
     val (moter, samtalereferat) = this
-        .sortedBy { it.tidspunkt }
         .partition { it.type == MoteEllerSamtalereferatType.MOTE }
     return SisteAktivitetDto(
-        samtalereferat.firstOrNull()
+        samtalereferat.maxByOrNull { it.tidspunkt }
             ?.let { SisteSamtalereferatDto(it.tidspunkt, it.id) },
         moter.filter { it.tidspunkt.isBefore(now) }
             .maxByOrNull { it.tidspunkt }
             ?.let { MoteDto( it.tidspunkt, it.id) },
-        moter.firstOrNull { it.tidspunkt.isAfter(now) }
+        moter.filter { it.tidspunkt.isAfter(now) }
+            .minByOrNull { it.tidspunkt }
             ?.let { MoteDto( it.tidspunkt, it.id) }
     )
 }
