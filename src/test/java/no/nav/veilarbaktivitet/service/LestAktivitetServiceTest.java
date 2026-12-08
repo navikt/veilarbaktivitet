@@ -272,6 +272,8 @@ class LestAktivitetServiceTest {
                 aktivitet.getMoteData().withAdresse(nyAdresse),
                 AktivitetTypeData.MOTE
         );
+        when(aktivitetDAO.oppdaterAktivitet(any(AktivitetData.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
         aktivitetService.oppdaterAktivitet(aktivitet, endring);
 
         captureOppdaterAktivitetArgument();
