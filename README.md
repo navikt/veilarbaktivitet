@@ -27,6 +27,24 @@ Tilgang til enheten til bruker sjekkes via [dab](https://github.com/navikt/dab) 
 Kildene og JSON Schema ligger i [src/main/resources/schemas](src/main/resources/schemas).
 Dokumentasjon og skjemaer publiseres til GitHub Pages ved endringer på `main`.
 
+## Backfill av siste kontaktpunkt
+
+Backfill aktiveres med `BACKFILL_SISTE_KONTAKTPUNKT_ENABLED=true` etter at Flyway-migreringene er kjørt.
+Jobben kjører hvert 15. minutt, med batcher på 500 og et tidsbudsjett på ni minutter per kjøring.
+Den behandler personer under aktiv oppfølging som har gjeldende, ikke-historiske møter eller samtalereferater.
+
+For hver person fylles manglende fremtidige, ikke-avbrutte møter i `planlagte_moter`,
+en oppsummering lagres i eksisterende Kafka-outbox, og perioden markeres som fullført i
+`siste_kontaktpunkt_backfill`. Alt gjøres i samme transaksjon. Eksisterende køoppføringer overskrives ikke.
+Fullført betyr lagret i outbox, ikke nødvendigvis levert til Kafka.
+
+Feilende personer forsøkes igjen ved neste kjøring. Fremdriften overlever omstarter,
+og en ny oppfølgingsperiode kan behandles selv om personen er backfillet tidligere.
+Avsluttede eller erstattede perioder hoppes over. Låste perioder eller aktiviteter forsøkes igjen senere.
+Ingen datogrense på siste aktivitetsendring brukes.
+
+Når backfill er ferdig, deaktiveres jobben ved å fjerne miljøvariabelen eller sette den til `false`.
+Den midlertidige jobben og fremdriftstabellen kan deretter fjernes i en egen endring.
+
 ## Kontakt og spørsmål
 Opprett en issue i GitHub for eventuelle spørsmål. 
-

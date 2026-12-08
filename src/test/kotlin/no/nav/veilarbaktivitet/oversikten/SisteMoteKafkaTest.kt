@@ -117,7 +117,7 @@ class SisteMoteKafkaTest : SpringBootTestBase() {
             val forste = opprettAktivitet(tidspunkt)
             assertOppsummering(forste.id)
             val andre = opprettAktivitet(tidspunkt.plusDays(1))
-            assertOppsummering(forste.id)
+            assertOppsummering(if (type == AktivitetTypeDTO.MOTE) forste.id else andre.id)
 
             val aktiviteter = listOf(forste, andre)
             aktiviteter.forEachIndexed { index, aktivitet ->
