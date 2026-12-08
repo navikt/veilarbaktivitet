@@ -14,9 +14,8 @@ info:
     - Kun aktiviteter av type `MOTE` og `SAMTALEREFERAT` som er gjeldende (`gjeldende=1`), ikke historiske
       (`historisk_dato IS NULL`) og ikke har status `AVBRUTT`, regnes med.
       Status `FULLFORT` utelukker ikke aktiviteten. Kontorsperrede aktiviteter er også med.
-    - `sisteSamtalereferat`: samtalereferatet med tidligst `tidspunkt` (fra-dato); null om ingen.
-      Merk at dagens implementasjon velger det eldste, til tross for feltnavnet. Det filtreres ikke
-      på om tidspunktet er passert eller om referatteksten er publisert.
+    - `sisteSamtalereferat`: samtalereferatet med senest `tidspunkt` (fra-dato); null om ingen.
+      Det filtreres ikke på om tidspunktet er passert eller om referatteksten er publisert.
     - `sisteGjennomforteMote`: møtet med senest `tidspunkt` strengt før tidspunktet oppsummeringen
       beregnes; null om ingen. Dette avgjøres av fra-dato, ikke status `FULLFORT` eller til-dato.
       Et møte som har startet, men ennå ikke er ferdig, kan derfor være med her.

@@ -117,9 +117,9 @@ class SisteMoteKafkaTest : SpringBootTestBase() {
             val forste = opprettAktivitet(tidspunkt)
             assertOppsummering(forste.id)
             val andre = opprettAktivitet(tidspunkt.plusDays(1))
-            assertOppsummering(forste.id)
+            assertOppsummering(if (type == AktivitetTypeDTO.MOTE) forste.id else andre.id)
 
-            val aktiviteter = listOf(forste, andre)
+            val aktiviteter = if (type == AktivitetTypeDTO.MOTE) listOf(forste, andre) else listOf(andre, forste)
             aktiviteter.forEachIndexed { index, aktivitet ->
                 val avbrutt = aktivitetTestService.oppdaterAktivitetStatus(
                     bruker, veileder, aktivitet, AktivitetStatus.AVBRUTT
