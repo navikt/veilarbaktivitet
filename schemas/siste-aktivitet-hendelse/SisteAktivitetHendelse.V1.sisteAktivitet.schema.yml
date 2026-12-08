@@ -35,8 +35,8 @@ definitions:
       id:
         $ref: "#/definitions/aktivitetsId"
     description: |
-      Samtalereferatet med tidligst fra-dato blant gjeldende, ikke historiske og ikke avbrutte
-      samtalereferat. Dagens implementasjon velger det eldste, til tross for feltnavnet.
+      Samtalereferatet med senest fra-dato blant gjeldende, ikke historiske og ikke avbrutte
+      samtalereferat.
       Verken passert fra-dato eller publisert referattekst er et krav. null om ingen finnes.
   sisteGjennomforteMote:
     title: MoteDto
