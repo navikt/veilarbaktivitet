@@ -29,4 +29,3 @@ Dokumentasjon og skjemaer publiseres til GitHub Pages ved endringer på `main`.
 
 ## Kontakt og spørsmål
 Opprett en issue i GitHub for eventuelle spørsmål. 
-
