@@ -7,11 +7,38 @@ const dialogIdInput = document.getElementById('dialogId');
 form.addEventListener('submit', handleSok);
 document.addEventListener('click', handleClick);
 
-function toHtml(statics, ...values) {
+class TrustedHtml {
+    constructor(html) {
+        this.html = html;
+    }
+}
+
+function escapeHtml(value) {
+    if (value === null || value === undefined) {
+        return '';
+    }
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function html(statics, ...values) {
     let str = '';
     statics.forEach((fragment, i) => {
-        str += fragment + (values[i] || '');
+        str += fragment;
+        if (i < values.length) {
+            const value = values[i];
+            str += value instanceof TrustedHtml ? value.html : escapeHtml(value);
+        }
     });
+    return new TrustedHtml(str);
+}
+
+function toHtml(statics, ...values) {
+    const str = html(statics, ...values).html;
 
     const div = document.createElement('tbody');
     div.innerHTML = str;
@@ -63,14 +90,14 @@ function lagDialog(dialog) {
         <td><button data-dialogid="${dialog.id}" data-action="GET">Se henvendelser</button></td>
         <td><button data-dialogid="${dialog.id}" data-action="DEL">Kasser hele</button></td>
         <td class="hidden-content">
-            ${dialog.henvendelser.sort((h1, h2) => h1.sendt - h2.sendt).map(lagHenvendelse).join('')}
+            ${new TrustedHtml(dialog.henvendelser.sort((h1, h2) => h1.sendt - h2.sendt).map((h) => lagHenvendelse(h).html).join(''))}
         </td>
 </tr>
 `;
 }
 
 function lagHenvendelse(henvendelse) {
-    return `
+    return html`
 <div>
 <p><b>HenvendelseId:</b>${henvendelse.id}</p>   
 <p><b>Avsender:</b>${henvendelse.avsender}</p>
