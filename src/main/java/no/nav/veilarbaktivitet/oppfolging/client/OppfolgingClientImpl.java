@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -74,14 +75,15 @@ public class OppfolgingClientImpl implements OppfolgingClient {
     @Timed
     @Override
     public List<OppfolgingPeriodeMinimalDTO> hentOppfolgingsperioder(Person.AktorId aktorId) {
+        String uri = "%s/veilarboppfolging/api/v3/oppfolging/hent-perioder".formatted(baseUrl);
 
-        String uri = "%s/veilarboppfolging/api/v2/oppfolging/perioder?aktorId=%s".formatted(baseUrl, aktorId.get());
         Request request = new Request.Builder()
                 .url(uri)
+                .post(RestUtils.toJsonRequestBody(Map.of("fnr", personService.getFnrForAktorId(aktorId).get())))
                 .build();
         try (Response response = veilarboppfolgingHttpClient.newCall(request).execute()) {
             RestUtils.throwIfNotSuccessful(response);
-           return RestUtils.parseJsonResponseArrayOrThrow(response, OppfolgingPeriodeMinimalDTO.class);
+            return RestUtils.parseJsonResponseArrayOrThrow(response, OppfolgingPeriodeMinimalDTO.class);
         } catch (Exception e) {
             throw internalServerError(e, request.url().toString());
         }
