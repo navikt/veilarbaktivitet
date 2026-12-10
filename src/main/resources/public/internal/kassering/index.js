@@ -20,10 +20,16 @@ function toJson(resp) {
 }
 
 function handleData(data) {
-    dataContainer.innerHTML = Object.keys(data)
-        .map((key) => (
-            `<div><b>${key}: </b><span>${data[key]}</span><div>`
-        )).join('\n');
+    dataContainer.replaceChildren();
+    Object.keys(data).forEach((key) => {
+        const row = document.createElement('div');
+        const label = document.createElement('b');
+        label.textContent = `${key}: `;
+        const value = document.createElement('span');
+        value.textContent = String(data[key]);
+        row.append(label, value);
+        dataContainer.appendChild(row);
+    });
 
     if (data.id) {
         const kasserBtn = document.createElement('button');
@@ -50,7 +56,7 @@ function handleSok(e) {
     const aktivitetId = aktivitetIdInput.value;
 
     if (aktivitetId && aktivitetId.length > 0) {
-        fetch(`/veilarbaktivitet/api/aktivitet/${aktivitetId}`, {credentials: 'same-origin'})
+        fetch(`/veilarbaktivitet/api/aktivitet/${encodeURIComponent(aktivitetId)}`, {credentials: 'same-origin'})
             .then(sjekkStatus)
             .then(toJson)
             .then(handleData)
@@ -64,7 +70,7 @@ function handleClick(event) {
 
     if (aktivitetId && ask(aktivitetId)) {
         handleData({});
-        fetch(`/veilarbaktivitet/api/kassering/${aktivitetId}`, { credentials: 'same-origin', method: 'PUT' })
+        fetch(`/veilarbaktivitet/api/kassering/${encodeURIComponent(aktivitetId)}`, { credentials: 'same-origin', method: 'PUT' })
             .then(sjekkStatus)
             .then(() => handleSok(event))
             .then(() => alert(`AktivitetId: ${aktivitetId} kassert`))

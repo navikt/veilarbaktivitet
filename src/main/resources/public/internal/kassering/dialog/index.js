@@ -117,14 +117,14 @@ function handleSok(event) {
     const dialogIdValue = dialogIdInput.value;
 
     if (dialogIdValue && dialogIdValue.length > 0) {
-        fetch(`/veilarbdialog/api/dialog/${dialogIdValue}`, { credentials: 'same-origin' })
+        fetch(`/veilarbdialog/api/dialog/${encodeURIComponent(dialogIdValue)}`, { credentials: 'same-origin' })
             .then(sjekkStatus)
             .then(toJson)
             .then((json) => [json])
             .then(handleData)
             .catch((err) => alert(err));
     } else if (fnrValue && fnrValue.length > 0) {
-        fetch(`/veilarbdialog/api/dialog?fnr=${fnrValue}`, { credentials: 'same-origin' })
+        fetch(`/veilarbdialog/api/dialog?fnr=${encodeURIComponent(fnrValue)}`, { credentials: 'same-origin' })
             .then(sjekkStatus)
             .then(toJson)
             .then(handleData)
@@ -159,7 +159,7 @@ function handleClick(event) {
     } else if (action === 'DEL') {
         if (dialogId && ask(`Dialog`, dialogId)) {
             handleData([]);
-            fetch(`/veilarbdialog/api/kassering/dialog/${dialogId}/kasser`, { credentials: 'same-origin', method: 'PUT' })
+            fetch(`/veilarbdialog/api/kassering/dialog/${encodeURIComponent(dialogId)}/kasser`, { credentials: 'same-origin', method: 'PUT' })
                 .then(sjekkStatus)
                 .then(() => handleSok(event))
                 .then(() => alert(`dialog_id: ${dialogId} kassert`))
@@ -167,7 +167,7 @@ function handleClick(event) {
 
         } else if (henvendelseId && ask(`Henvendelse`, henvendelseId)) {
             handleData([]);
-            fetch(`/veilarbdialog/api/kassering/henvendelse/${henvendelseId}/kasser`, { credentials: 'same-origin', method: 'PUT' })
+            fetch(`/veilarbdialog/api/kassering/henvendelse/${encodeURIComponent(henvendelseId)}/kasser`, { credentials: 'same-origin', method: 'PUT' })
                 .then(sjekkStatus)
                 .then(() => handleSok(event))
                 .then(() => alert(`henvendelse_id: ${henvendelseId} kassert`))
