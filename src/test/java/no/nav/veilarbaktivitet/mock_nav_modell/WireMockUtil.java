@@ -1,6 +1,5 @@
 package no.nav.veilarbaktivitet.mock_nav_modell;
 
-import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import no.nav.common.json.JsonUtils;
 import no.nav.veilarbaktivitet.oppfolging.client.OppfolgingPeriodeMinimalDTO;
 import no.nav.veilarbaktivitet.oppfolging.periode.Oppfolgingsperiode;
