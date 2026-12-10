@@ -1,5 +1,6 @@
 package no.nav.veilarbaktivitet.mock_nav_modell;
 
+import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import no.nav.common.json.JsonUtils;
 import no.nav.veilarbaktivitet.oppfolging.client.OppfolgingPeriodeMinimalDTO;
 import no.nav.veilarbaktivitet.oppfolging.periode.Oppfolgingsperiode;
@@ -31,7 +32,7 @@ public class WireMockUtil {
         Long sakId = mockBruker.getBrukerOptions().getSakId();
         String mål = mockBruker.getBrukerOptions().getMål();
 
-        oppfolging(fnr, aktorId, underOppfolging, oppfolgingFeiler, nyesteOppfølgingsperiode);
+        oppfolging(fnr, underOppfolging, oppfolgingFeiler, nyesteOppfølgingsperiode);
         manuell(erManuell, erReservertKrr, kanVarsles);
         kvp(Person.fnr(fnr), erUnderKvp, kontorsperreEnhet);
         aktor(fnr, aktorId);
@@ -46,15 +47,15 @@ public class WireMockUtil {
         hentKontor();
     }
 
-    private static void oppfolging(String fnr, Person.AktorId aktorId, boolean underOppfolging, boolean oppfolgingFeiler, Oppfolgingsperiode nyesteOppfølgingsperiode) {
+    private static void oppfolging(String fnr, boolean underOppfolging, boolean oppfolgingFeiler, Oppfolgingsperiode nyesteOppfølgingsperiode) {
         if (oppfolgingFeiler) {
             wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging?fnr=" + fnr)
                     .willReturn(aResponse().withStatus(500)));
             wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/periode/gjeldende?fnr="
                     + fnr)
                     .willReturn(aResponse().withStatus(500)));
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/perioder?aktorId=" + aktorId.get())
-                    .willReturn(aResponse().withStatus(500)));
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-perioder")
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr))).willReturn(aResponse().withStatus(500)));
             return;
         }
         wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging?fnr=" + fnr)
@@ -81,7 +82,8 @@ public class WireMockUtil {
                     .willReturn(ok()
                             .withHeader("Content-Type", "text/json")
                             .withBody(gjeldendePeriode)));
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/perioder?aktorId=" + aktorId.get())
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-perioder")
+                    .withRequestBody((matchingJsonPath("$.fnr", equalTo(fnr))))
                     .willReturn(ok()
                             .withHeader("Content-Type", "text/json")
                             .withBody(oppfolgingsperioder)));
@@ -89,7 +91,8 @@ public class WireMockUtil {
         } else {
             wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/periode/gjeldende?fnr=" + fnr)
                     .willReturn(aResponse().withStatus(204)));
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/perioder?aktorId=" + aktorId.get())
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-perioder")
+                    .withRequestBody((matchingJsonPath("$.fnr", equalTo(fnr))))
                     .willReturn(ok()
                             .withHeader("Content-Type", "text/json")
                             .withBody(JsonUtils.toJson(Collections.emptyList()))));
