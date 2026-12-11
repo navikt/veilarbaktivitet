@@ -1,6 +1,5 @@
 package no.nav.veilarbaktivitet.admin
 
-import jakarta.ws.rs.ForbiddenException
 import lombok.extern.slf4j.Slf4j
 import no.nav.common.client.aktoroppslag.AktorOppslagClient
 import no.nav.common.types.identer.Fnr
@@ -58,7 +57,7 @@ class AdminController(
         } catch (e: Exception) {
             logger.warn("Veileder har ikke tilgang til bruker", e)
             authService.auditlog(false, authService.getLoggedInnUser(), fnr, "innsyn")
-            throw ForbiddenException("Veileder har ikke tilgang til bruker")
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Veileder har ikke tilgang til bruker")
         }
         authService.auditlog(true, authService.getLoggedInnUser(), fnr, "innsyn")
 
@@ -110,7 +109,7 @@ class AdminController(
         if (!godkjente.contains(veilederIdent.get())) {
             throw ResponseStatusException(
                 HttpStatus.FORBIDDEN,
-                "${veilederIdent} har ikke tilgang til flytte aktiviteter"
+                "$veilederIdent har ikke tilgang til flytte aktiviteter"
             )
         }
 
