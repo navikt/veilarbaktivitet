@@ -101,7 +101,9 @@ class AdminController(
 
     private fun sjekkTilgangTilAdmin() {
         if (!authService.erInternBruker()) throw ResponseStatusException(HttpStatus.FORBIDDEN, "Må være internbruker")
+        log.info("Sjekker at applikasjon er i allowlist for admin-tilgang")
         authService.sjekkAtApplikasjonErIAllowList(listOf(POAO_ADMIN))
+        log.info("Sjekk at applikasjon er i allowlist for admin-tilgang: OK")
     }
 
     private fun kjorHvisTilgang(callback: () -> Map<String, Int>): Map<String, Int> {
