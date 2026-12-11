@@ -28,7 +28,6 @@ public class DbTestUtils {
             "BEHANDLING",
             "EKSTERNAKTIVITET",
             "PLANLAGTE_MOTER",
-            "SISTE_KONTAKTPUNKT_BACKFILL",
             "AKTIVITET",
             "FORHAANDSORIENTERING",
             "SHEDLOCK",
