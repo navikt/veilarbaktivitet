@@ -22,8 +22,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
-const val POAO_ADMIN = "poao-admin"
-
 @Slf4j
 @RestController
 @RequestMapping("/admin")
@@ -38,6 +36,10 @@ class AdminController(
     private val innsynService: InnsynService,
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
+
+    companion object {
+        const val POAO_ADMIN = "poao:poao-admin"
+    }
 
     @PostMapping("/flytt-aktiviteter-til-siste-periode")
     fun flyttAktiviteter(@RequestBody personDto: PersonDto): Map<String, Int> {
