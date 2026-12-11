@@ -48,16 +48,19 @@ public class WireMockUtil {
 
     private static void oppfolging(String fnr, boolean underOppfolging, boolean oppfolgingFeiler, Oppfolgingsperiode nyesteOppfølgingsperiode) {
         if (oppfolgingFeiler) {
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging?fnr=" + fnr)
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/hent-oppfolging")
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                     .willReturn(aResponse().withStatus(500)));
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/periode/gjeldende?fnr="
-                    + fnr)
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-gjeldende-periode")
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                     .willReturn(aResponse().withStatus(500)));
             wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-perioder")
-                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr))).willReturn(aResponse().withStatus(500)));
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
+                    .willReturn(aResponse().withStatus(500)));
             return;
         }
-        wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging?fnr=" + fnr)
+        wireMock.stubFor(post("/veilarboppfolging/api/v3/hent-oppfolging")
+                .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                 .willReturn(ok()
                         .withHeader("Content-Type", "text/json")
                         .withBody("{\"erUnderOppfolging\":" + underOppfolging + "}")));
@@ -77,21 +80,23 @@ public class WireMockUtil {
             String gjeldendePeriode = JsonUtils.toJson(oppfolgingsperiode);
 
             String oppfolgingsperioder = JsonUtils.toJson(List.of(oppfolgingsperiode, gammelPeriode));
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/periode/gjeldende?fnr=" + fnr)
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-gjeldende-periode")
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                     .willReturn(ok()
                             .withHeader("Content-Type", "text/json")
                             .withBody(gjeldendePeriode)));
             wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-perioder")
-                    .withRequestBody((matchingJsonPath("$.fnr", equalTo(fnr))))
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                     .willReturn(ok()
                             .withHeader("Content-Type", "text/json")
                             .withBody(oppfolgingsperioder)));
 
         } else {
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/periode/gjeldende?fnr=" + fnr)
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-gjeldende-periode")
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                     .willReturn(aResponse().withStatus(204)));
             wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-perioder")
-                    .withRequestBody((matchingJsonPath("$.fnr", equalTo(fnr))))
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                     .willReturn(ok()
                             .withHeader("Content-Type", "text/json")
                             .withBody(JsonUtils.toJson(Collections.emptyList()))));

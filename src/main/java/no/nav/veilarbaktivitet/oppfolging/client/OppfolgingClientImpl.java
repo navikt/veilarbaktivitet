@@ -38,9 +38,10 @@ public class OppfolgingClientImpl implements OppfolgingClient {
     public Optional<OppfolgingV2UnderOppfolgingDTO> fetchUnderoppfolging(Person.AktorId aktorId) {
         Person.Fnr fnr = personService.getFnrForAktorId(aktorId);
 
-        String uri = "%s/veilarboppfolging/api/v2/oppfolging?fnr=%s".formatted(baseUrl, fnr.get());
+        String uri = "%s/veilarboppfolging/api/v3/hent-oppfolging".formatted(baseUrl);
         Request request = new Request.Builder()
                 .url(uri)
+                .post(RestUtils.toJsonRequestBody(Map.of("fnr", fnr.get())))
                 .build();
         try (Response response = veilarboppfolgingHttpClient.newCall(request).execute()) {
             RestUtils.throwIfNotSuccessful(response);
@@ -55,9 +56,10 @@ public class OppfolgingClientImpl implements OppfolgingClient {
     public Optional<OppfolgingPeriodeMinimalDTO> fetchGjeldendePeriode(Person.AktorId aktorId) {
         Person.Fnr fnr = personService.getFnrForAktorId(aktorId);
 
-        String uri = "%s/veilarboppfolging/api/v2/oppfolging/periode/gjeldende?fnr=%s".formatted(baseUrl, fnr.get());
+        String uri = "%s/veilarboppfolging/api/v3/oppfolging/hent-gjeldende-periode".formatted(baseUrl);
         Request request = new Request.Builder()
                 .url(uri)
+                .post(RestUtils.toJsonRequestBody(Map.of("fnr", fnr.get())))
                 .build();
         try (Response response = veilarboppfolgingHttpClient.newCall(request).execute()) {
             RestUtils.throwIfNotSuccessful(response);
