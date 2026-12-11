@@ -50,7 +50,6 @@ class AdminController(
 
     @PostMapping("/innsyn")
     fun hentInnsynsdata(@RequestBody innsynRequest: InnsynRequest): BrukerdataUttrekk {
-        logger.info("Henter innsynsdata")
         sjekkTilgangTilAdmin()
         val fnr = Fnr.ofValidFnr(innsynRequest.fnr)
         try {
@@ -99,11 +98,8 @@ class AdminController(
     }
 
     private fun sjekkTilgangTilAdmin() {
-        logger.info("Innlogget bruker er intern: ${authService.erInternBruker()}, ident ${authService.getInnloggetVeilederIdent().get()}")
         if (!authService.erInternBruker()) throw ResponseStatusException(HttpStatus.FORBIDDEN, "Må være internbruker")
-        logger.info("Sjekker at applikasjon er i allowlist for admin-tilgang")
         authService.sjekkAtApplikasjonErIAllowList(listOf(POAO_ADMIN))
-        logger.info("Sjekk at applikasjon er i allowlist for admin-tilgang: OK")
     }
 
     private fun kjorHvisTilgang(callback: () -> Map<String, Int>): Map<String, Int> {
