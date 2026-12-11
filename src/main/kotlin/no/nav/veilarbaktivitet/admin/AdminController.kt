@@ -1,7 +1,12 @@
 package no.nav.veilarbaktivitet.admin
 
-import lombok.extern.slf4j.Slf4j
-import no.nav.poao.dab.spring_auth.AuthService
+import no.nav.common.client.aktoroppslag.AktorOppslagClient
+import no.nav.common.types.identer.Fnr
+import no.nav.poao.dab.spring_auth.IAuthService
+import no.nav.poao.dab.spring_auth.TilgangsType
+import no.nav.veilarbaktivitet.admin.innsyn.BrukerdataUttrekk
+import no.nav.veilarbaktivitet.admin.innsyn.InnsynRequest
+import no.nav.veilarbaktivitet.admin.innsyn.InnsynService
 import no.nav.veilarbaktivitet.aktivitet.AktivitetDAO
 import no.nav.veilarbaktivitet.aktivitet.AktivitetService
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus
@@ -16,18 +21,23 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
-@Slf4j
 @RestController
 @RequestMapping("/admin")
 class AdminController(
     val aktivitetService: AktivitetService,
     val periodeService: OppfolgingsperiodeService,
     val aktivitetDAO: AktivitetDAO,
-    val authService: AuthService,
+    val authService: IAuthService,
     @Value("\${app.env.kassering.godkjenteIdenter}")
-    private val godkjenteIdenter: String
+    private val godkjenteIdenter: String,
+    private val aktorOppslagClient: AktorOppslagClient,
+    private val innsynService: InnsynService,
 ) {
     private val logger = LoggerFactory.getLogger(this::class.java)
+
+    companion object {
+        const val POAO_ADMIN = "poao:poao-admin"
+    }
 
     @PostMapping("/flytt-aktiviteter-til-siste-periode")
     fun flyttAktiviteter(@RequestBody personDto: PersonDto): Map<String, Int> {
@@ -36,6 +46,28 @@ class AdminController(
                 flyttAktiviteter(it)
             }
         }
+    }
+
+    @PostMapping("/innsyn")
+    fun hentInnsynsdata(@RequestBody innsynRequest: InnsynRequest): BrukerdataUttrekk {
+        sjekkTilgangTilAdmin()
+        val fnr = Fnr.ofValidFnr(innsynRequest.fnr)
+        try {
+            authService.sjekkTilgangTilPersonKjerneregler(fnr, TilgangsType.LESE)
+        } catch (e: Exception) {
+            logger.warn("Veileder har ikke tilgang til bruker", e)
+            authService.auditlog(false, authService.getLoggedInnUser(), fnr, "innsyn")
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Veileder har ikke tilgang til bruker")
+        }
+        authService.auditlog(true, authService.getLoggedInnUser(), fnr, "innsyn")
+
+        val aktorId = aktorOppslagClient.hentAktorId(fnr) ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Fant ikke aktørId for innsendt fnr")
+        return innsynService.hentBrukerdata(
+            fnr = fnr,
+            aktorId = aktorId,
+            fraDato = innsynRequest.fraDato,
+            tilDato = innsynRequest.tilDato,
+        )
     }
 
     private fun flyttAktiviteter(aktorIdString: String): Int {
@@ -65,6 +97,11 @@ class AdminController(
         return aktiviteterINestSistePeriode.size
     }
 
+    private fun sjekkTilgangTilAdmin() {
+        if (!authService.erInternBruker()) throw ResponseStatusException(HttpStatus.FORBIDDEN, "Må være internbruker")
+        authService.sjekkAtApplikasjonErIAllowList(listOf(POAO_ADMIN))
+    }
+
     private fun kjorHvisTilgang(callback: () -> Map<String, Int>): Map<String, Int> {
         val veilederIdent = authService.getInnloggetVeilederIdent()
         val godkjente = godkjenteIdenter.split(",".toRegex()).dropLastWhile { it.isEmpty() }
@@ -72,7 +109,7 @@ class AdminController(
         if (!godkjente.contains(veilederIdent.get())) {
             throw ResponseStatusException(
                 HttpStatus.FORBIDDEN,
-                "${veilederIdent} har ikke tilgang til flytte aktiviteter"
+                "$veilederIdent har ikke tilgang til flytte aktiviteter"
             )
         }
 
