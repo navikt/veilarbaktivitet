@@ -46,7 +46,8 @@ class OppfolgingClientTest {
     @Test
     void test_oppfolging_ok_response() {
 
-        wireMock.stubFor(get(urlMatching("/veilarboppfolging/api/v2/oppfolging\\?fnr=([0-9]*)"))
+        wireMock.stubFor(post("/veilarboppfolging/api/v3/hent-oppfolging")
+                .withRequestBody(matchingJsonPath("$.fnr", equalTo(FNR.get())))
                 .willReturn(ok()
                         .withHeader("Content-Type", "text/json")
                         .withBodyFile(OPPFOLGING_RESPONS)));
@@ -58,7 +59,8 @@ class OppfolgingClientTest {
 
     @Test
     void test_oppfolging_kall_feiler() {
-        wireMock.stubFor(get(urlMatching("/veilarboppfolging/api/v2/oppfolging\\?fnr=([0-9]*)"))
+        wireMock.stubFor(post("/veilarboppfolging/api/v3/hent-oppfolging")
+                .withRequestBody(matchingJsonPath("$.fnr", equalTo(FNR.get())))
                 .willReturn(aResponse()
                         .withStatus(400)
                         .withHeader("Content-Type", "text/json")));

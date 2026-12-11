@@ -31,7 +31,7 @@ public class WireMockUtil {
         Long sakId = mockBruker.getBrukerOptions().getSakId();
         String mål = mockBruker.getBrukerOptions().getMål();
 
-        oppfolging(fnr, aktorId, underOppfolging, oppfolgingFeiler, nyesteOppfølgingsperiode);
+        oppfolging(fnr, underOppfolging, oppfolgingFeiler, nyesteOppfølgingsperiode);
         manuell(erManuell, erReservertKrr, kanVarsles);
         kvp(Person.fnr(fnr), erUnderKvp, kontorsperreEnhet);
         aktor(fnr, aktorId);
@@ -46,18 +46,21 @@ public class WireMockUtil {
         hentKontor();
     }
 
-    private static void oppfolging(String fnr, Person.AktorId aktorId, boolean underOppfolging, boolean oppfolgingFeiler, Oppfolgingsperiode nyesteOppfølgingsperiode) {
+    private static void oppfolging(String fnr, boolean underOppfolging, boolean oppfolgingFeiler, Oppfolgingsperiode nyesteOppfølgingsperiode) {
         if (oppfolgingFeiler) {
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging?fnr=" + fnr)
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/hent-oppfolging")
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                     .willReturn(aResponse().withStatus(500)));
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/periode/gjeldende?fnr="
-                    + fnr)
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-gjeldende-periode")
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                     .willReturn(aResponse().withStatus(500)));
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/perioder?aktorId=" + aktorId.get())
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-perioder")
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                     .willReturn(aResponse().withStatus(500)));
             return;
         }
-        wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging?fnr=" + fnr)
+        wireMock.stubFor(post("/veilarboppfolging/api/v3/hent-oppfolging")
+                .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                 .willReturn(ok()
                         .withHeader("Content-Type", "text/json")
                         .withBody("{\"erUnderOppfolging\":" + underOppfolging + "}")));
@@ -77,19 +80,23 @@ public class WireMockUtil {
             String gjeldendePeriode = JsonUtils.toJson(oppfolgingsperiode);
 
             String oppfolgingsperioder = JsonUtils.toJson(List.of(oppfolgingsperiode, gammelPeriode));
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/periode/gjeldende?fnr=" + fnr)
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-gjeldende-periode")
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                     .willReturn(ok()
                             .withHeader("Content-Type", "text/json")
                             .withBody(gjeldendePeriode)));
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/perioder?aktorId=" + aktorId.get())
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-perioder")
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                     .willReturn(ok()
                             .withHeader("Content-Type", "text/json")
                             .withBody(oppfolgingsperioder)));
 
         } else {
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/periode/gjeldende?fnr=" + fnr)
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-gjeldende-periode")
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                     .willReturn(aResponse().withStatus(204)));
-            wireMock.stubFor(get("/veilarboppfolging/api/v2/oppfolging/perioder?aktorId=" + aktorId.get())
+            wireMock.stubFor(post("/veilarboppfolging/api/v3/oppfolging/hent-perioder")
+                    .withRequestBody(matchingJsonPath("$.fnr", equalTo(fnr)))
                     .willReturn(ok()
                             .withHeader("Content-Type", "text/json")
                             .withBody(JsonUtils.toJson(Collections.emptyList()))));
