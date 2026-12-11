@@ -1,6 +1,5 @@
 package no.nav.veilarbaktivitet.admin
 
-import lombok.extern.slf4j.Slf4j
 import no.nav.common.client.aktoroppslag.AktorOppslagClient
 import no.nav.common.types.identer.Fnr
 import no.nav.poao.dab.spring_auth.IAuthService
@@ -22,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
-@Slf4j
 @RestController
 @RequestMapping("/admin")
 class AdminController(
@@ -52,6 +50,7 @@ class AdminController(
 
     @PostMapping("/innsyn")
     fun hentInnsynsdata(@RequestBody innsynRequest: InnsynRequest): BrukerdataUttrekk {
+        logger.info("Henter innsynsdata")
         sjekkTilgangTilAdmin()
         val fnr = Fnr.ofValidFnr(innsynRequest.fnr)
         try {
@@ -100,10 +99,11 @@ class AdminController(
     }
 
     private fun sjekkTilgangTilAdmin() {
+        logger.info("Innlogget bruker er intern: ${authService.erInternBruker()}, ident ${authService.getInnloggetVeilederIdent().get()}")
         if (!authService.erInternBruker()) throw ResponseStatusException(HttpStatus.FORBIDDEN, "Må være internbruker")
-        log.info("Sjekker at applikasjon er i allowlist for admin-tilgang")
+        logger.info("Sjekker at applikasjon er i allowlist for admin-tilgang")
         authService.sjekkAtApplikasjonErIAllowList(listOf(POAO_ADMIN))
-        log.info("Sjekk at applikasjon er i allowlist for admin-tilgang: OK")
+        logger.info("Sjekk at applikasjon er i allowlist for admin-tilgang: OK")
     }
 
     private fun kjorHvisTilgang(callback: () -> Map<String, Int>): Map<String, Int> {
