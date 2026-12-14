@@ -79,6 +79,7 @@ public class FilterConfig {
         registration.setFilter(authenticationFilter);
         registration.setOrder(4);
         registration.addUrlPatterns("/api/*");
+        registration.addUrlPatterns("/admin/*");
         registration.addUrlPatterns("/internal/api/*");
         registration.addUrlPatterns("/graphql");
         return registration;

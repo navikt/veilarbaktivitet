@@ -3,7 +3,7 @@ val tomcat_version = "11.0.29"
 
 extra["tomcat.version"] = tomcat_version
 val common_version = "4.2026.12.02_07.46-685e4d5ddb15"
-val dab_common_version = "2026.11.23-08.45.4db62b93b645"
+val dab_common_version = "2026.12.09-14.09.7bf9d93857d5"
 val poao_tilgang_version = "4.2026.11.23_08.40-fd799ad27a28"
 val shedlock_version = "7.10.1"
 val avroVersion = "1.12.2"
