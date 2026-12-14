@@ -56,6 +56,13 @@ fun hentEventTypeForReferat(
     }
 }
 
+val TYPER_SOM_MÅ_ENDRES_AV_SYSTEM: Set<AktivitetTypeData> = HashSet(
+    listOf(
+        AktivitetTypeData.EKSTERNAKTIVITET,
+        AktivitetTypeData.STILLING_FRA_NAV
+    )
+)
+
 val TYPER_SOM_KAN_ENDRES_EKSTERNT: Set<AktivitetTypeData> = HashSet(
     listOf(
         AktivitetTypeData.EGENAKTIVITET,
