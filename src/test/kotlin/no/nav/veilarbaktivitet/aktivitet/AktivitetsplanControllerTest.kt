@@ -4,6 +4,7 @@ import no.nav.common.json.JsonUtils
 import no.nav.veilarbaktivitet.SpringBootTestBase
 import no.nav.veilarbaktivitet.aktivitet.domain.Motedeltaker
 import no.nav.veilarbaktivitet.aktivitet.domain.MotedeltakerRolle
+import no.nav.veilarbaktivitet.aktivitet.dto.AktivitetDTO
 import no.nav.veilarbaktivitet.aktivitet.dto.AktivitetTypeDTO
 import no.nav.veilarbaktivitet.mock_nav_modell.BrukerOptions
 import no.nav.veilarbaktivitet.oversikten.OversiktenMelding
@@ -17,6 +18,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ObjectNode
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
@@ -421,6 +424,51 @@ internal class AktivitetsplanControllerTest: SpringBootTestBase() {
         assertThat(aktivitet.motedeltakere.size).isEqualTo(3)
         assertThat(aktivitet.motedeltakere).isEqualTo(motedeltakere)
     }
+
+    @Test
+    fun `NAV-ident lagres uavhengig av rolle og returneres ikke i API-et`() {
+        val bruker = navMockService.createBruker()
+        val veileder = navMockService.createVeileder(bruker)
+        val mapper = JsonMapper.builder().build()
+        val møte = AktivitetDtoTestBuilder.nyAktivitet(AktivitetTypeDTO.MOTE)
+            .setOppfolgingsperiodeId(bruker.oppfolgingsperiodeId)
+            .setMotedeltakere(listOf(Motedeltaker(listOf(MotedeltakerRolle.ARBEIDSGIVER), "Arbeidsgiver")))
+        val baseUrl = "http://localhost:$port/veilarbaktivitet/api/aktivitet"
+
+        fun payloadMedNavIdent(aktivitet: AktivitetDTO, navIdent: String): String {
+            val payload = mapper.readValue(JsonUtils.toJson(aktivitet), ObjectNode::class.java)
+            val deltaker = payload.path("motedeltakere").path(0) as ObjectNode
+            deltaker.put("navIdent", navIdent)
+            return mapper.writeValueAsString(payload)
+        }
+
+        val svarFraOppretting = veileder.createRequest(bruker)
+            .body(payloadMedNavIdent(møte, "A123456"))
+            .post("$baseUrl/${bruker.oppfolgingsperiodeId}/ny")
+            .then().statusCode(HttpStatus.OK.value()).extract().response()
+        val opprettetMøte = svarFraOppretting.`as`(AktivitetDTO::class.java)
+        assertThat(hentLagretNavIdent(opprettetMøte)).isEqualTo("A123456")
+        assertThat(mapper.readTree(svarFraOppretting.asString()).path("motedeltakere").path(0).has("navIdent")).isFalse()
+
+        val svarFraOppdatering = veileder.createRequest(bruker)
+            .body(payloadMedNavIdent(opprettetMøte, "B123456"))
+            .put("$baseUrl/${opprettetMøte.id}")
+            .then().statusCode(HttpStatus.OK.value()).extract().response()
+        val oppdatertMøte = svarFraOppdatering.`as`(AktivitetDTO::class.java)
+        assertThat(hentLagretNavIdent(oppdatertMøte)).isEqualTo("B123456")
+        assertThat(mapper.readTree(svarFraOppdatering.asString()).path("motedeltakere").path(0).has("navIdent")).isFalse()
+
+        val utenNavIdent = aktivitetTestService.oppdaterAktivitetOk(bruker, veileder, oppdatertMøte)
+        assertThat(hentLagretNavIdent(utenNavIdent)).isNull()
+    }
+
+    private fun hentLagretNavIdent(aktivitet: AktivitetDTO): String? =
+        jdbcTemplate.queryForObject(
+            "SELECT nav_ident FROM motedeltaker WHERE aktivitet_id = ? AND aktivitet_versjon = ?",
+            String::class.java,
+            aktivitet.id.toLong(),
+            aktivitet.versjon.toLong()
+        )
 
     @Test
     fun `Veileder skal kunne fjerne og legge til møtedeltakere på eksisterende møter`() {
