@@ -18,5 +18,6 @@ enum class MotedeltakerRolle(val rolle: String) {
     BRUKER("Bruker"),
     TILTAKSARRANGOR("Tiltaksarrangør"),
     JOBBSPESIALIST("Jobbspesialist"),
+    MEDISINSK_BEHANDLER("Medisinsk behandler"),
     ANNET("Annet");
 }
