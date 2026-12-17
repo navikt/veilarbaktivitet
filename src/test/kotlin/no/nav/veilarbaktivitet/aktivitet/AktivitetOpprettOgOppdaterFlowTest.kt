@@ -222,7 +222,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, false)
             dto.fraDato = Date()
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captor = argumentCaptor<Person.AktorId>()
             verify(oversiktenService).lagreOppdaterSisteMøteMelding(captor.capture())
@@ -241,7 +241,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, false)
             dto.status = AktivitetStatus.AVBRUTT
 
-            controller.oppdaterStatus(dto)
+            controller.oppdaterStatus(dto.id.toLong(), dto)
 
             val captor = argumentCaptor<Person.AktorId>()
             val rekkefolge = inOrder(aktivitetDAO, oversiktenService)
@@ -261,7 +261,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, false)
             dto.fraDato = Date()
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captor = argumentCaptor<Person.AktorId>()
             verify(oversiktenService).lagreOppdaterSisteMøteMelding(captor.capture())
@@ -281,7 +281,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, false)
             dto.fraDato = Date.from(ZonedDateTime.now().plusDays(1).toInstant())
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val lagretMote = argumentCaptor<AktivitetData>()
             verify(planlagteMoterDAO).lagrePlanlagtMote(lagretMote.capture())
@@ -635,7 +635,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, false)
             dto.tittel = "NY_TITTEL"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.kontorsperreEnhetId).isEqualTo("0219")
@@ -660,7 +660,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.oppfolging = "NY_OPPFOLGING"
             dto.lenke = "NY_LENKE"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.transaksjonsType).isEqualTo(AktivitetTransaksjonsType.DETALJER_ENDRET)
@@ -701,7 +701,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.tittel = "IGNORERT_TITTEL"
             dto.beskrivelse = "IGNORERT_BESKRIVELSE"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.transaksjonsType).isEqualTo(AktivitetTransaksjonsType.AVTALT_DATO_ENDRET)
@@ -732,7 +732,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.arbeidssted = "NY_ARBEIDSSTED"
             dto.kontaktperson = "NY_KONTAKTPERSON"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.transaksjonsType).isEqualTo(AktivitetTransaksjonsType.DETALJER_ENDRET)
@@ -764,7 +764,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.antallStillingerIUken = 7
             dto.avtaleOppfolging = "NY_AVTALEOPPFOLGING"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.transaksjonsType).isEqualTo(AktivitetTransaksjonsType.DETALJER_ENDRET)
@@ -786,7 +786,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.ansettelsesforhold = "NY_ANSETTELSESFORHOLD"
             dto.arbeidstid = "NY_ARBEIDSTID"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.transaksjonsType).isEqualTo(AktivitetTransaksjonsType.DETALJER_ENDRET)
@@ -815,7 +815,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.effekt = "NY_EFFEKT"
             dto.behandlingOppfolging = "NY_BEHANDLINGOPPFOLGING"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.transaksjonsType).isEqualTo(AktivitetTransaksjonsType.DETALJER_ENDRET)
@@ -850,7 +850,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.forberedelser = "NY_FORBEREDELSER"
             dto.tittel = "NY_MOTETITTEL"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.transaksjonsType).isEqualTo(AktivitetTransaksjonsType.DETALJER_ENDRET)
@@ -882,7 +882,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val nyFraDato = Date(1750000000000L)
             dto.fraDato = nyFraDato
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val allCaptures = captureOppdaterAktivitet()
             val tidOgSted = allCaptures.first()
@@ -914,7 +914,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.tittel = "NY_MOTETITTEL"
             dto.forberedelser = "NY_FORBEREDELSER"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val allCaptures = captureOppdaterAktivitet()
             val detaljer = allCaptures.last()
@@ -944,7 +944,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.tittel = "NY_MOTETITTEL"
             dto.forberedelser = "NY_FORBEREDELSER"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val allCaptures = captureOppdaterAktivitet()
             assertThat(allCaptures).hasSizeGreaterThanOrEqualTo(2)
@@ -965,7 +965,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, false)
 
             val exception = assertThrows<ResponseStatusException> {
-                controller.oppdaterAktivitet(dto)
+                controller.oppdaterAktivitet(dto.id.toLong(), dto)
             }
             assertThat(exception.statusCode.value()).isEqualTo(400)
             verify(aktivitetDAO, never()).oppdaterAktivitet(any())
@@ -995,7 +995,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.effekt = "EKSTERN_EFFEKT"
             dto.behandlingOppfolging = "EKSTERN_OPPFOLGING"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.endretAvType).isEqualTo(Innsender.BRUKER)
@@ -1030,7 +1030,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, true)
             dto.tilDato = nyTilDato
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.transaksjonsType).isEqualTo(AktivitetTransaksjonsType.AVTALT_DATO_ENDRET)
@@ -1055,7 +1055,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.hensikt = "EKSTERN_HENSIKT"
             dto.oppfolging = "EKSTERN_OPPFOLGING"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.endretAvType).isEqualTo(Innsender.BRUKER)
@@ -1080,7 +1080,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.arbeidsgiver = "EKSTERN_ARBEIDSGIVER"
             dto.stillingsTittel = "EKSTERN_STILLINGSTITTEL"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.endretAvType).isEqualTo(Innsender.BRUKER)
@@ -1101,7 +1101,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.ansettelsesforhold = "EKSTERN_ANSETTELSE"
             dto.arbeidstid = "EKSTERN_ARBEIDSTID"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.endretAvType).isEqualTo(Innsender.BRUKER)
@@ -1122,7 +1122,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.antallStillingerIUken = 4
             dto.avtaleOppfolging = "EKSTERN_OPPFOLGING"
 
-            controller.oppdaterAktivitet(dto)
+            controller.oppdaterAktivitet(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.endretAvType).isEqualTo(Innsender.BRUKER)
@@ -1142,7 +1142,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, true)
 
             val exception = assertThrows<ResponseStatusException> {
-                controller.oppdaterAktivitet(dto)
+                controller.oppdaterAktivitet(dto.id.toLong(), dto)
             }
             assertThat(exception.statusCode.value()).isEqualTo(400)
             verify(aktivitetDAO, never()).oppdaterAktivitet(any())
@@ -1157,7 +1157,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, true)
 
             val exception = assertThrows<ResponseStatusException> {
-                controller.oppdaterAktivitet(dto)
+                controller.oppdaterAktivitet(dto.id.toLong(), dto)
             }
             assertThat(exception.statusCode.value()).isEqualTo(400)
             verify(aktivitetDAO, never()).oppdaterAktivitet(any())
@@ -1173,7 +1173,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, true)
 
             val exception = assertThrows<ResponseStatusException> {
-                controller.oppdaterAktivitet(dto)
+                controller.oppdaterAktivitet(dto.id.toLong(), dto)
             }
             assertThat(exception.statusCode.value()).isEqualTo(400)
             verify(aktivitetDAO, never()).oppdaterAktivitet(any())
@@ -1207,7 +1207,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, false)
             dto.etikett = EtikettTypeDTO.INNKALT_TIL_INTERVJU
 
-            controller.oppdaterEtikett(dto)
+            controller.oppdaterEtikett(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.transaksjonsType).isEqualTo(AktivitetTransaksjonsType.ETIKETT_ENDRET)
@@ -1237,7 +1237,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, false)
             dto.etikett = EtikettTypeDTO.JOBBTILBUD
 
-            controller.oppdaterEtikett(dto)
+            controller.oppdaterEtikett(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.transaksjonsType).isEqualTo(AktivitetTransaksjonsType.ETIKETT_ENDRET)
@@ -1263,7 +1263,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             val dto = AktivitetDTOMapper.mapTilAktivitetDTO(eksisterende, false)
             dto.etikett = EtikettTypeDTO.JOBBTILBUD
 
-            controller.oppdaterEtikett(dto)
+            controller.oppdaterEtikett(dto.id.toLong(), dto)
 
             val captured = captureOppdaterAktivitet().last()
             assertThat(captured.transaksjonsType).isEqualTo(AktivitetTransaksjonsType.ETIKETT_ENDRET)
@@ -1292,7 +1292,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.etikett = EtikettTypeDTO.AVSLAG
 
             assertThrows<Exception> {
-                controller.oppdaterEtikett(dto)
+                controller.oppdaterEtikett(dto.id.toLong(), dto)
             }
             verify(aktivitetDAO, never()).oppdaterAktivitet(any())
         }
@@ -1317,7 +1317,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
             dto.versjon = "999" // Wrong version
 
             val exception = assertThrows<ResponseStatusException> {
-                controller.oppdaterEtikett(dto)
+                controller.oppdaterEtikett(dto.id.toLong(), dto)
             }
             assertThat(exception.statusCode.value()).isEqualTo(409)
             verify(aktivitetDAO, never()).oppdaterAktivitet(any())
