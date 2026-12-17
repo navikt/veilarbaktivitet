@@ -15,6 +15,8 @@ import org.assertj.core.api.Assertions.within
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import java.time.ZonedDateTime
@@ -209,6 +211,26 @@ internal class AktivitetsplanControllerTest: SpringBootTestBase() {
             .createRequest()
             .body(aktivitetPayloadJson)
             .put("http://localhost:$port/veilarbaktivitet/api/aktivitet/${aktivitet.id}/referat/publiser")
+            .then()
+            .assertThat()
+            .statusCode(HttpStatus.FORBIDDEN.value())
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "/etikett", "/status", "/referat", "/referat/publiser"])
+    fun `skal gi forbidden når id i url ikke er lik id i body`(endepunkt: String) {
+        val happyBruker = navMockService.createBruker()
+        val veileder = navMockService.createVeileder(happyBruker)
+        val aktivitetIUrl = aktivitetTestService.opprettAktivitetViaHttp(happyBruker, veileder, AktivitetDtoTestBuilder.nyAktivitet(AktivitetTypeDTO.MOTE)
+            .setOppfolgingsperiodeId(happyBruker.oppfolgingsperiodeId))
+        val aktivitetIBody = aktivitetTestService.opprettAktivitetViaHttp(happyBruker, veileder, AktivitetDtoTestBuilder.nyAktivitet(AktivitetTypeDTO.MOTE)
+            .setOppfolgingsperiodeId(happyBruker.oppfolgingsperiodeId))
+        assertThat(aktivitetIUrl.id).isNotEqualTo(aktivitetIBody.id)
+
+        veileder
+            .createRequest(happyBruker)
+            .body(JsonUtils.toJson(aktivitetIBody))
+            .put("http://localhost:$port/veilarbaktivitet/api/aktivitet/${aktivitetIUrl.id}$endepunkt")
             .then()
             .assertThat()
             .statusCode(HttpStatus.FORBIDDEN.value())
