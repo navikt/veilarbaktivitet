@@ -408,6 +408,7 @@ internal class AktivitetsplanControllerTest: SpringBootTestBase() {
             Motedeltaker(roller = listOf(MotedeltakerRolle.VEILEDER), navn = "Veileder Veiledersen"),
             Motedeltaker(roller = listOf(MotedeltakerRolle.BRUKER), navn = "Bruker Brukersen"),
             Motedeltaker(roller = listOf(MotedeltakerRolle.MENTOR_FADDER), navn = "Fadder Faddersen"),
+            Motedeltaker(roller = listOf(MotedeltakerRolle.MEDISINSK_BEHANDLER), navn = "Medisinsk Behandler"),
         )
 
         val aktivitet = aktivitetTestService.opprettAktivitetViaHttp(
@@ -418,7 +419,7 @@ internal class AktivitetsplanControllerTest: SpringBootTestBase() {
                 .setMotedeltakere(motedeltakere)
         )
 
-        assertThat(aktivitet.motedeltakere.size).isEqualTo(3)
+        assertThat(aktivitet.motedeltakere.size).isEqualTo(4)
         assertThat(aktivitet.motedeltakere).isEqualTo(motedeltakere)
     }
 
