@@ -142,7 +142,7 @@ class AktivitetsplanController(
 
     @AuthorizeFnr(auditlogMessage = "publiser referat", resourceIdParamName = "aktivitetId", resourceType = AktivitetResource::class)
     @OnlyInternBruker
-    @PutMapping("/{aktivitetId}/referat/publiser")//vurder
+    @PutMapping("/{aktivitetId}/referat/publiser")
     fun publiserReferat(@PathVariable("aktivitetId") aktivitetId: Long, @RequestBody aktivitetDTO: AktivitetDTO): AktivitetDTO {
         return oppdaterReferat(aktivitetId, aktivitetDTO)
     }
