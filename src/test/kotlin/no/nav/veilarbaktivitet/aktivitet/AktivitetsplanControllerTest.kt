@@ -25,6 +25,9 @@ internal class AktivitetsplanControllerTest: SpringBootTestBase() {
     @Autowired
     lateinit var oversiktenMeldingMedMetadataRepository: OversiktenMeldingMedMetadataDAO;
 
+    @Autowired
+    lateinit var aktivitetDAO: AktivitetDAO
+
     @Test
     fun veileder_skal_kunne_oprette_aktivitet() {
         val happyBruker = navMockService.createBruker()
@@ -420,6 +423,53 @@ internal class AktivitetsplanControllerTest: SpringBootTestBase() {
 
         assertThat(aktivitet.motedeltakere.size).isEqualTo(3)
         assertThat(aktivitet.motedeltakere).isEqualTo(motedeltakere)
+    }
+
+    @Test
+    fun `Nav-ident lagres bare for veiledere og følger møtets versjoner`() {
+        val bruker = navMockService.createBruker()
+        val veileder = navMockService.createVeileder(bruker)
+        val aktivitet = aktivitetTestService.opprettAktivitetViaHttp(
+            bruker,
+            veileder,
+            AktivitetDtoTestBuilder.nyAktivitet(AktivitetTypeDTO.MOTE)
+                .setOppfolgingsperiodeId(bruker.oppfolgingsperiodeId)
+                .setMotedeltakere(listOf(
+                    Motedeltaker(listOf(MotedeltakerRolle.VEILEDER, MotedeltakerRolle.MENTOR_FADDER), "Veileder", "Z123456"),
+                    Motedeltaker(listOf(MotedeltakerRolle.BRUKER), "Bruker", "Z654321"),
+                    Motedeltaker(listOf(MotedeltakerRolle.VEILEDER), "Tidligere veileder"),
+                ))
+        )
+
+        assertThat(aktivitet.motedeltakere.first { it.navn == "Veileder" }.navIdent).isEqualTo("Z123456")
+        assertThat(aktivitet.motedeltakere.first { it.navn == "Bruker" }.navIdent).isNull()
+        val hentet = aktivitetTestService.hentAktivitet(bruker, veileder, aktivitet.id)
+        assertThat(hentet.motedeltakere.first { it.navn == "Veileder" }.navIdent).isEqualTo("Z123456")
+        assertThat(hentet.motedeltakere.first { it.navn == "Tidligere veileder" }.navIdent).isNull()
+        val hentetAvBruker = aktivitetTestService.hentAktivitet(bruker, bruker, aktivitet.id)
+        assertThat(hentetAvBruker.motedeltakere.first { it.navn == "Veileder" }.navIdent).isNull()
+
+        aktivitet.setMotedeltakere(aktivitet.motedeltakere.map {
+            if (it.navn == "Veileder") it.copy(navIdent = "Z654321") else it
+        })
+        val medOppdatertIdent = aktivitetTestService.oppdaterAktivitetOk(bruker, veileder, aktivitet)
+        assertThat(aktivitetTestService.hentAktivitet(bruker, veileder, aktivitet.id)
+            .motedeltakere.first { it.navn == "Veileder" }.navIdent).isEqualTo("Z654321")
+
+        medOppdatertIdent.setMotedeltakere(medOppdatertIdent.motedeltakere.map {
+            if (it.navn == "Veileder") it.copy(roller = listOf(MotedeltakerRolle.MENTOR_FADDER)) else it
+        })
+        val oppdatert = aktivitetTestService.oppdaterAktivitetOk(bruker, veileder, medOppdatertIdent)
+        assertThat(oppdatert.motedeltakere.first { it.navn == "Veileder" }.navIdent).isNull()
+
+        val versjoner = aktivitetDAO.hentAktivitetVersjoner(aktivitet.id.toLong())
+        val opprinneligVersjon = versjoner.first { it.versjon.toString() == aktivitet.versjon }
+        val versjonMedOppdatertIdent = versjoner.first { it.versjon.toString() == medOppdatertIdent.versjon }
+        val oppdatertVersjon = versjoner.first { it.versjon.toString() == oppdatert.versjon }
+        assertThat(opprinneligVersjon.moteData!!.motedeltakere.first { it.navn == "Veileder" }.navIdent).isEqualTo("Z123456")
+        assertThat(versjonMedOppdatertIdent.moteData!!.motedeltakere.first { it.navn == "Veileder" }.navIdent).isEqualTo("Z654321")
+        assertThat(oppdatertVersjon.moteData!!.motedeltakere.first { it.navn == "Veileder" }.navIdent).isNull()
+        assertThat(opprinneligVersjon.moteData!!.motedeltakere.first { it.navn == "Bruker" }.navIdent).isNull()
     }
 
     @Test

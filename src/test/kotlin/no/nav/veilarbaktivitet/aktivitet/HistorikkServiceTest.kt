@@ -128,6 +128,27 @@ class HistorikkServiceTest {
     }
 
     @Test
+    fun `Endring av nav-ident gir deltakerhistorikk uten ident i teksten`() {
+        val deltaker = Motedeltaker(listOf(MotedeltakerRolle.VEILEDER), "Veileder", "Z123456")
+        val aktivitet = nyMoteAktivitet().let {
+            it.withMoteData(it.moteData!!.withMotedeltakere(listOf(deltaker)))
+        }
+        val oppdatertAktivitet = endreAktivitet(
+            aktivitet,
+            oppdatertMoteData = aktivitet.moteData!!.withMotedeltakere(listOf(deltaker.copy(navIdent = "Z654321")))
+        )
+
+        val historikk = lagHistorikkForAktiviteter(mapOf(aktivitet.id to listOf(aktivitet, oppdatertAktivitet)))
+
+        assert(
+            historikk[aktivitet.id]!!,
+            oppdatertAktivitet,
+            "NAV endret deltakere på møtet",
+            "${oppdatertAktivitet.endretAv} endret deltakere på møtet"
+        )
+    }
+
+    @Test
     fun `Skal lage historikk på referat endret`() {
         val aktivitet = nyAktivitet(AktivitetTypeData.MOTE).toBuilder().build()
         val møteDataMedEndretReferat = aktivitet.moteData!!.withReferat("Endret referat")
@@ -546,4 +567,3 @@ class HistorikkServiceTest {
             .malid("2").build()
     }
 }
-

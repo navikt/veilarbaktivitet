@@ -10,8 +10,8 @@ import no.nav.veilarbaktivitet.aktivitet.dto.PlanlagtMoteDto
 import no.nav.veilarbaktivitet.mock_nav_modell.BrukerOptions
 import no.nav.veilarbaktivitet.mock_nav_modell.MockVeileder
 import no.nav.veilarbaktivitet.oppfolging.periode.SisteOppfolgingsperiodeV1
-import no.nav.veilarbaktivitet.testutils.AktivitetDtoTestBuilder
 import no.nav.veilarbaktivitet.testutils.AktivitetDataTestBuilder
+import no.nav.veilarbaktivitet.testutils.AktivitetDtoTestBuilder
 import no.nav.veilarbaktivitet.util.DateUtils
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.within
@@ -606,7 +606,7 @@ class AktivitetskortControllerTest: SpringBootTestBase() {
         val bruker = navMockService.createBruker()
         val veileder = navMockService.createVeilederMedNasjonalTilgang()
         val motedeltakereInput = listOf(
-            Motedeltaker(roller = listOf(MotedeltakerRolle.VEILEDER), navn = "Veileder Veiledersen"),
+            Motedeltaker(roller = listOf(MotedeltakerRolle.VEILEDER), navn = "Veileder Veiledersen", navIdent = "Z123456"),
             Motedeltaker(roller = listOf(MotedeltakerRolle.BRUKER), navn = "Bruker Brukersen"),
             Motedeltaker(roller = listOf(MotedeltakerRolle.TOLK), navn = "Tolk Tolkesen"),
         )
@@ -630,6 +630,7 @@ class AktivitetskortControllerTest: SpringBootTestBase() {
                     motedeltakere {
                         navn
                         roller
+                        navIdent
                         }
                     }                
                 }
@@ -642,6 +643,7 @@ class AktivitetskortControllerTest: SpringBootTestBase() {
         assertThat(motedeltakere).hasSize(3)
         val tolk = motedeltakere?.first { it.roller.contains(MotedeltakerRolle.TOLK) }
         assertThat(tolk?.navn).isEqualTo("Tolk Tolkesen")
+        assertThat(motedeltakere?.first { it.roller.contains(MotedeltakerRolle.VEILEDER) }?.navIdent).isEqualTo("Z123456")
         assertThat(result.data?.brukersNavn?.fulltNavn).isEqualTo(bruker.navn.tilFornavnMellomnavnEtternavn())
     }
 
@@ -650,7 +652,7 @@ class AktivitetskortControllerTest: SpringBootTestBase() {
         val bruker = navMockService.createBruker()
         val veileder = navMockService.createVeilederMedNasjonalTilgang()
         val motedeltakereInput = listOf(
-            Motedeltaker(roller = listOf(MotedeltakerRolle.VEILEDER), navn = "Veileder Veiledersen"),
+            Motedeltaker(roller = listOf(MotedeltakerRolle.VEILEDER), navn = "Veileder Veiledersen", navIdent = "Z123456"),
             Motedeltaker(roller = listOf(MotedeltakerRolle.BRUKER), navn = "Bruker Brukersen"),
             Motedeltaker(roller = listOf(MotedeltakerRolle.TOLK), navn = "Tolk Tolkesen"),
         )
@@ -671,6 +673,7 @@ class AktivitetskortControllerTest: SpringBootTestBase() {
                     motedeltakere {
                         navn
                         roller
+                        navIdent
                         }
                     }                
                 }
@@ -683,5 +686,6 @@ class AktivitetskortControllerTest: SpringBootTestBase() {
         assertThat(motedeltakere).hasSize(3)
         val tolk = motedeltakere?.first { it.roller.contains(MotedeltakerRolle.TOLK) }
         assertThat(tolk?.navn).isEqualTo("")
+        assertThat(motedeltakere?.first { it.roller.contains(MotedeltakerRolle.VEILEDER) }?.navIdent).isNull()
     }
 }

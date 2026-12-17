@@ -201,6 +201,7 @@ enum AktivitetskortType {
 type Motedeltaker {
     roller: [MotedeltakerRolle],
     navn: String
+    navIdent: String
 }
 
 enum MotedeltakerRolle {

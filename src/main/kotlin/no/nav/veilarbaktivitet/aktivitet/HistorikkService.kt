@@ -246,7 +246,7 @@ private fun erMoteDeltakereEndret(forrigeVersjon: AktivitetData, oppdatertVersjo
 
     fun deltakerInnhold(aktivitet: AktivitetData) =
         aktivitet.moteData.motedeltakere
-            .groupingBy { it.navn to it.roller.toSet() }
+            .groupingBy { Triple(it.navn, it.roller.toSet(), it.navIdent) }
             .eachCount()
 
     return deltakerInnhold(forrigeVersjon) != deltakerInnhold(oppdatertVersjon)
@@ -392,4 +392,3 @@ enum class AktivitetendringsType {
     LENKE_ENDRET,
     AVTALE_OPPFOLGING_ENDRET,
 }
-

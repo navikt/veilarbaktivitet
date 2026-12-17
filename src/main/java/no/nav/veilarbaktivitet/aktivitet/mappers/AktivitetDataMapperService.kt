@@ -249,7 +249,7 @@ class AktivitetDataMapperService(
             .kanal(aktivitetDTO.kanal)
             .referat(aktivitetDTO.referat)
             .referatPublisert(aktivitetDTO.isErReferatPublisert)
-            .motedeltakere(aktivitetDTO.motedeltakere ?: emptyList())
+            .motedeltakere(aktivitetDTO.motedeltakere?.map { it.utenNavIdentHvisIkkeVeileder() } ?: emptyList())
             .build()
     }
 }

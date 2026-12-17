@@ -73,9 +73,8 @@ public class AktivitetDTOMapper {
                 .setMotedeltakere(moteData.getMotedeltakere().stream().map(motedeltaker -> {
                             if (motedeltaker.getRoller().contains(MotedeltakerRolle.TOLK) && !skalViseTolkensNavn) {
                                 return motedeltaker.viskUtNavn();
-                            } else {
-                                return motedeltaker;
                             }
+                            return erEkstern ? motedeltaker.utenNavIdent() : motedeltaker;
                         }
                 ).toList());
     }

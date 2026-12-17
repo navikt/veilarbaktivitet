@@ -289,11 +289,12 @@ public class AktivitetDAO {
         if (moteData == null || moteData.getMotedeltakere() == null || moteData.getMotedeltakere().isEmpty()) return;
 
         String sql = """
-               INSERT INTO MOTEDELTAKER(aktivitet_id, aktivitet_versjon, roller, navn) VALUES (
+               INSERT INTO MOTEDELTAKER(aktivitet_id, aktivitet_versjon, roller, navn, nav_ident) VALUES (
                 :aktivitet_id,
                 :aktivitet_versjon,
                 :roller,
-                :navn)
+                :navn,
+                :nav_ident)
            """;
 
         SqlParameterSource[] paramsList = moteData.getMotedeltakere().stream().map(motedeltaker -> new VeilarbAktivitetSqlParameterSource()
@@ -301,6 +302,7 @@ public class AktivitetDAO {
                 .addValue(AKTIVITET_VERSJON, aktivitetVersjon)
                 .addValue("roller", joinRoller(motedeltaker.getRoller()))
                 .addValue("navn", motedeltaker.getNavn())
+                .addValue("nav_ident", motedeltaker.utenNavIdentHvisIkkeVeileder().getNavIdent())
         ).toArray(SqlParameterSource[]::new);
 
         namedParameterJdbcTemplate.batchUpdate(sql, paramsList);
@@ -601,7 +603,7 @@ public class AktivitetDAO {
                 .addValue("idVersjonPar", idVersjonPar);
         // language=sql
         String sql = """
-        SELECT aktivitet_id, aktivitet_versjon, roller, navn
+        SELECT aktivitet_id, aktivitet_versjon, roller, navn, nav_ident
         FROM MOTEDELTAKER
         WHERE (aktivitet_id, aktivitet_versjon) IN (:idVersjonPar)
         ORDER BY aktivitet_id, aktivitet_versjon, navn, roller
@@ -651,7 +653,7 @@ public class AktivitetDAO {
                 .addValue(AKTIVITETID, aktivitetId)
                 .addValue(VERSJON, versjon);
         return namedParameterJdbcTemplate.query(
-                "SELECT roller, navn FROM MOTEDELTAKER WHERE aktivitet_id = :aktivitet_id AND aktivitet_versjon = :versjon",
+                "SELECT roller, navn, nav_ident FROM MOTEDELTAKER WHERE aktivitet_id = :aktivitet_id AND aktivitet_versjon = :versjon",
                 params,
                 motedeltakerRowMapper
         );
@@ -681,7 +683,8 @@ public class AktivitetDAO {
     private static final RowMapper<Motedeltaker> motedeltakerRowMapper = (rs, rowNum) ->
             new Motedeltaker(
                     parseRoller(rs.getString("roller")),
-                    rs.getString("navn")
+                    rs.getString("navn"),
+                    rs.getString("nav_ident")
             );
 
     private static String joinRoller(List<MotedeltakerRolle> roller) {
