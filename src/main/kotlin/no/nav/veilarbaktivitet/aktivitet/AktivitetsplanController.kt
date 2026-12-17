@@ -90,7 +90,8 @@ class AktivitetsplanController(
 
     @PutMapping("/{id}")
     @AuthorizeFnr(auditlogMessage = "oppdater aktivitet", resourceIdParamName = "id", resourceType = AktivitetResource::class)
-    fun oppdaterAktivitet(@RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
+    fun oppdaterAktivitet(@PathVariable("id") aktivitetId: Long, @RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
+        sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDto)
         val erEksternBruker = authService.erEksternBruker()
         val aktivitet = sanitiserInput(aktivitetDto)
         return Optional.of(aktivitet)
@@ -102,7 +103,8 @@ class AktivitetsplanController(
 
     @PutMapping("/{id}/etikett")
     @AuthorizeFnr(auditlogMessage = "oppdater aktivitet etikett", resourceIdParamName = "id", resourceType = AktivitetResource::class)
-    fun oppdaterEtikett(@RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
+    fun oppdaterEtikett(@PathVariable("id") aktivitetId: Long, @RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
+        sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDto)
         val erEksternBruker = authService.erEksternBruker()
         val aktivitet = sanitiserInput(aktivitetDto)
         return Optional.of(aktivitet)
@@ -114,7 +116,8 @@ class AktivitetsplanController(
 
     @PutMapping("/{id}/status")
     @AuthorizeFnr(auditlogMessage = "oppdater aktivitet status", resourceIdParamName = "id", resourceType = AktivitetResource::class)
-    fun oppdaterStatus(@RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
+    fun oppdaterStatus(@PathVariable("id") aktivitetId: Long, @RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
+        sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDto)
         val erEksternBruker = authService.erEksternBruker()
         val aktivitet = sanitiserInput(aktivitetDto)
         return Optional.of(aktivitet)
@@ -127,7 +130,8 @@ class AktivitetsplanController(
     @PutMapping("/{aktivitetId}/referat")
     @AuthorizeFnr(auditlogMessage = "oppdater referat", resourceIdParamName = "aktivitetId", resourceType = AktivitetResource::class)
     @OnlyInternBruker
-    fun oppdaterReferat(@RequestBody aktivitetDTO: AktivitetDTO): AktivitetDTO {
+    fun oppdaterReferat(@PathVariable("aktivitetId") aktivitetId: Long, @RequestBody aktivitetDTO: AktivitetDTO): AktivitetDTO {
+        sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDTO)
         val aktivitet = sanitiserInput(aktivitetDTO)
         return Optional.of(aktivitet)
             .map { aktivitetDTO -> aktivitetDataMapperService.mapTilOppdaterReferat(aktivitetDTO) }
@@ -139,9 +143,8 @@ class AktivitetsplanController(
     @AuthorizeFnr(auditlogMessage = "publiser referat", resourceIdParamName = "aktivitetId", resourceType = AktivitetResource::class)
     @OnlyInternBruker
     @PutMapping("/{aktivitetId}/referat/publiser")//vurder
-    fun publiserReferat(@RequestBody aktivitetDTO: AktivitetDTO): AktivitetDTO {
-        val aktivitet = sanitiserInput(aktivitetDTO)
-        return oppdaterReferat(aktivitet)
+    fun publiserReferat(@PathVariable("aktivitetId") aktivitetId: Long, @RequestBody aktivitetDTO: AktivitetDTO): AktivitetDTO {
+        return oppdaterReferat(aktivitetId, aktivitetDTO)
     }
 
     @GetMapping("/etiketter")
@@ -156,6 +159,12 @@ class AktivitetsplanController(
 
     private fun filtrerKontorsperret(aktivitet: AktivitetData): Boolean {
         return aktivitet.kontorsperreEnhetId == null || authService.harTilgangTilEnhet(EnhetId.of(aktivitet.kontorsperreEnhetId))
+    }
+
+    private fun sjekkAtIdIUrlErLikIdIBody(aktivitetIdIUrl: Long, aktivitet: AktivitetDTO) {
+        if (aktivitet.id?.toLongOrNull() != aktivitetIdIUrl) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Aktivitet-id i URL er ikke lik aktivitet-id i body")
+        }
     }
 
     private fun sjekkKvpTilgangTilPerson() {
