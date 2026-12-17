@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.*
 import org.springframework.web.server.ResponseStatusException
 import java.util.*
 import kotlin.jvm.optionals.getOrNull
+import no.nav.veilarbaktivitet.util.InputSanitizer
 
 @Slf4j
 @RestController
@@ -75,12 +76,13 @@ class AktivitetsplanController(
     @PostMapping("/{oppfolgingsperiodeId}/ny")
     @AuthorizeFnr(auditlogMessage = "opprett aktivitet", allowlist = ["dab:veilarbdirigent"], resourceIdParamName = "oppfolgingsperiodeId", resourceType = OppfolgingsperiodeResource::class)
     fun opprettNyAktivitetPaOppfolgingsPeriode(
-        @RequestBody aktivitet: AktivitetDTO,
+        @RequestBody aktivitetDto: AktivitetDTO,
         @RequestParam(required = false, defaultValue = "false") automatisk: Boolean
     ): AktivitetDTO {
         if (authService.erInternBruker()) {
             sjekkKvpTilgangTilPerson()
         }
+        val aktivitet = sanitiserInput(aktivitetDto)
         return aktivitetDataMapperService.mapTilOpprettAktivitetData(aktivitet, automatisk)
             .let { aktivitetData -> appService.opprettNyAktivitet(aktivitetData) }
             .let { a -> AktivitetDTOMapper.mapTilAktivitetDTO(a, authService.erEksternBruker()) }
@@ -88,8 +90,10 @@ class AktivitetsplanController(
 
     @PutMapping("/{id}")
     @AuthorizeFnr(auditlogMessage = "oppdater aktivitet", resourceIdParamName = "id", resourceType = AktivitetResource::class)
-    fun oppdaterAktivitet(@RequestBody aktivitet: AktivitetDTO): AktivitetDTO {
+    fun oppdaterAktivitet(@PathVariable("id") aktivitetId: Long, @RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
+        sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDto)
         val erEksternBruker = authService.erEksternBruker()
+        val aktivitet = sanitiserInput(aktivitetDto)
         return Optional.of(aktivitet)
             .map { aktivitetDTO -> aktivitetDataMapperService.mapTilOppdaterAktivitetData(aktivitetDTO) }
             .map { aktivitet -> appService.oppdaterAktivitet(aktivitet) }
@@ -99,8 +103,10 @@ class AktivitetsplanController(
 
     @PutMapping("/{id}/etikett")
     @AuthorizeFnr(auditlogMessage = "oppdater aktivitet etikett", resourceIdParamName = "id", resourceType = AktivitetResource::class)
-    fun oppdaterEtikett(@RequestBody aktivitet: AktivitetDTO): AktivitetDTO {
+    fun oppdaterEtikett(@PathVariable("id") aktivitetId: Long, @RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
+        sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDto)
         val erEksternBruker = authService.erEksternBruker()
+        val aktivitet = sanitiserInput(aktivitetDto)
         return Optional.of(aktivitet)
             .map { aktivitetDTO -> aktivitetDataMapperService.mapTilOppdaterEtikett(aktivitetDTO) }
             .map { aktivitet -> appService.oppdaterEtikett(aktivitet) }
@@ -110,8 +116,10 @@ class AktivitetsplanController(
 
     @PutMapping("/{id}/status")
     @AuthorizeFnr(auditlogMessage = "oppdater aktivitet status", resourceIdParamName = "id", resourceType = AktivitetResource::class)
-    fun oppdaterStatus(@RequestBody aktivitet: AktivitetDTO): AktivitetDTO {
+    fun oppdaterStatus(@PathVariable("id") aktivitetId: Long, @RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
+        sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDto)
         val erEksternBruker = authService.erEksternBruker()
+        val aktivitet = sanitiserInput(aktivitetDto)
         return Optional.of(aktivitet)
             .map { aktivitetDTO -> aktivitetDataMapperService.mapTilOppdaterStatus(aktivitetDTO) }
             .map { aktivitet -> appService.oppdaterStatus(aktivitet) }
@@ -122,8 +130,10 @@ class AktivitetsplanController(
     @PutMapping("/{aktivitetId}/referat")
     @AuthorizeFnr(auditlogMessage = "oppdater referat", resourceIdParamName = "aktivitetId", resourceType = AktivitetResource::class)
     @OnlyInternBruker
-    fun oppdaterReferat(@RequestBody aktivitetDTO: AktivitetDTO): AktivitetDTO {
-        return Optional.of(aktivitetDTO)
+    fun oppdaterReferat(@PathVariable("aktivitetId") aktivitetId: Long, @RequestBody aktivitetDTO: AktivitetDTO): AktivitetDTO {
+        sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDTO)
+        val aktivitet = sanitiserInput(aktivitetDTO)
+        return Optional.of(aktivitet)
             .map { aktivitetDTO -> aktivitetDataMapperService.mapTilOppdaterReferat(aktivitetDTO) }
             .map { aktivitet -> appService.oppdaterReferat(aktivitet) }
             .map { a -> AktivitetDTOMapper.mapTilAktivitetDTO(a, false) }
@@ -133,8 +143,8 @@ class AktivitetsplanController(
     @AuthorizeFnr(auditlogMessage = "publiser referat", resourceIdParamName = "aktivitetId", resourceType = AktivitetResource::class)
     @OnlyInternBruker
     @PutMapping("/{aktivitetId}/referat/publiser")
-    fun publiserReferat(@RequestBody aktivitetDTO: AktivitetDTO): AktivitetDTO {
-        return oppdaterReferat(aktivitetDTO)
+    fun publiserReferat(@PathVariable("aktivitetId") aktivitetId: Long, @RequestBody aktivitetDTO: AktivitetDTO): AktivitetDTO {
+        return oppdaterReferat(aktivitetId, aktivitetDTO)
     }
 
     @GetMapping("/etiketter")
@@ -151,6 +161,12 @@ class AktivitetsplanController(
         return aktivitet.kontorsperreEnhetId == null || authService.harTilgangTilEnhet(EnhetId.of(aktivitet.kontorsperreEnhetId))
     }
 
+    private fun sjekkAtIdIUrlErLikIdIBody(aktivitetIdIUrl: Long, aktivitet: AktivitetDTO) {
+        if (aktivitet.id?.toLongOrNull() != aktivitetIdIUrl) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Aktivitet-id i URL er ikke lik aktivitet-id i body")
+        }
+    }
+
     private fun sjekkKvpTilgangTilPerson() {
         val aktorId = userInContext.getAktorId()
         val kontorsperreEnhet = kvpService.getKontorSperreEnhet(aktorId)?.getOrNull()
@@ -160,5 +176,66 @@ class AktivitetsplanController(
                 throw ResponseStatusException(HttpStatus.FORBIDDEN, "Veileder har ikke tilgang til bruker med KVP")
             }
         }
+    }
+
+    fun sanitiserInput(aktivitet: AktivitetDTO): AktivitetDTO {
+        val sanitisertAktivitet = AktivitetDTO.builder()
+            .id(aktivitet.id)
+            .funksjonellId(aktivitet.funksjonellId)
+            .versjon(aktivitet.versjon)
+
+            .tittel(InputSanitizer.sanitize(aktivitet.tittel))
+            .beskrivelse(InputSanitizer.sanitize(aktivitet.beskrivelse))
+            .lenke(aktivitet.lenke)
+            .type(aktivitet.type)
+            .status(aktivitet.status)
+            .fraDato(aktivitet.fraDato)
+            .tilDato(aktivitet.tilDato)
+            .opprettetDato(aktivitet.opprettetDato)
+            .endretDato(aktivitet.endretDato)
+            .endretAv(aktivitet.endretAv)
+            .historisk(aktivitet.isHistorisk)
+            .avsluttetKommentar(aktivitet.avsluttetKommentar)
+            .avtalt(aktivitet.isAvtalt)
+            .forhaandsorientering(aktivitet.forhaandsorientering)
+            .endretAvType(aktivitet.endretAvType)
+            .transaksjonsType(aktivitet.transaksjonsType)
+            .malid(aktivitet.malid)
+            .oppfolgingsperiodeId(aktivitet.oppfolgingsperiodeId)
+            .portefoljeKafkaOffsetAiven(aktivitet.portefoljeKafkaOffsetAiven)
+
+            .etikett(aktivitet.etikett)
+            .kontaktperson(InputSanitizer.sanitize(aktivitet.kontaktperson))
+            .arbeidsgiver(InputSanitizer.sanitize(aktivitet.arbeidsgiver))
+            .arbeidssted(InputSanitizer.sanitize(aktivitet.arbeidssted))
+            .stillingsTittel(InputSanitizer.sanitize(aktivitet.stillingsTittel))
+
+            .hensikt(InputSanitizer.sanitize(aktivitet.hensikt))
+            .oppfolging(InputSanitizer.sanitize(aktivitet.oppfolging))
+
+            .antallStillingerSokes(aktivitet.antallStillingerSokes)
+            .antallStillingerIUken(aktivitet.antallStillingerIUken)
+            .avtaleOppfolging(InputSanitizer.sanitize(aktivitet.avtaleOppfolging))
+
+            .jobbStatus(aktivitet.jobbStatus)
+            .ansettelsesforhold(InputSanitizer.sanitize(aktivitet.ansettelsesforhold))
+            .arbeidstid(InputSanitizer.sanitize(aktivitet.arbeidstid))
+
+            .behandlingType(aktivitet.behandlingType)
+            .behandlingSted(InputSanitizer.sanitize(aktivitet.behandlingSted))
+            .effekt(InputSanitizer.sanitize(aktivitet.effekt))
+            .behandlingOppfolging(InputSanitizer.sanitize(aktivitet.behandlingOppfolging))
+
+            .adresse(InputSanitizer.sanitize(aktivitet.adresse))
+            .forberedelser(InputSanitizer.sanitize(aktivitet.forberedelser))
+            .kanal(aktivitet.kanal)
+            .referat(InputSanitizer.sanitize(aktivitet.referat))
+            .erReferatPublisert(aktivitet.isErReferatPublisert)
+            .motedeltakere(aktivitet.motedeltakere)
+
+            .stillingFraNavData(aktivitet.stillingFraNavData)
+            .eksternAktivitet(aktivitet.eksternAktivitet)
+            .build()
+        return sanitisertAktivitet
     }
 }
