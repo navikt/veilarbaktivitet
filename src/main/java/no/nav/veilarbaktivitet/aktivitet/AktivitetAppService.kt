@@ -5,6 +5,7 @@ import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetTypeData
 import no.nav.veilarbaktivitet.aktivitet.domain.TYPER_SOM_KAN_ENDRES_EKSTERNT
 import no.nav.veilarbaktivitet.aktivitet.domain.TYPER_SOM_KAN_OPPRETTES_EKSTERNT
+import no.nav.veilarbaktivitet.aktivitet.domain.TYPER_SOM_MÅ_ENDRES_AV_SYSTEM
 import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.AktivitetsEndring
 import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.AktivitetsOpprettelse
 import no.nav.veilarbaktivitet.aktivitet.domain.aktiviteter.Mote
@@ -127,9 +128,7 @@ class AktivitetAppService(
         if (original.aktivitetType != aktivitet.aktivitetType)
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Forrige versjon av aktivitet var av typen ${original.aktivitetType} men innkomende versjon var ${aktivitet.aktivitetType}")
         kanEndreAktivitetGuard(original, aktivitet.versjon)
-        if (original.aktivitetType == AktivitetTypeData.STILLING_FRA_NAV) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST)
-        }
+        if (TYPER_SOM_MÅ_ENDRES_AV_SYSTEM.contains(original.aktivitetType)) throw ResponseStatusException(HttpStatus.BAD_REQUEST)
 
         if (authService.erInternBruker()) {
             oppdaterSomNav(aktivitet, original)
