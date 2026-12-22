@@ -2,6 +2,7 @@ package no.nav.veilarbaktivitet.aktivitet
 
 import no.nav.common.json.JsonUtils
 import no.nav.veilarbaktivitet.SpringBootTestBase
+import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus
 import no.nav.veilarbaktivitet.aktivitet.domain.Motedeltaker
 import no.nav.veilarbaktivitet.aktivitet.domain.MotedeltakerRolle
 import no.nav.veilarbaktivitet.aktivitet.dto.AktivitetTypeDTO
@@ -214,6 +215,26 @@ internal class AktivitetsplanControllerTest: SpringBootTestBase() {
             .then()
             .assertThat()
             .statusCode(HttpStatus.FORBIDDEN.value())
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", "/etikett", "/status", "/referat", "/referat/publiser"])
+    fun `bruker skal ikke kunne oppdatere aktivitet på annen bruker`(endepunkt: String) {
+        val happyBruker = navMockService.createBruker()
+        val annenBruker = navMockService.createBruker()
+        val aktivitet = aktivitetTestService.opprettAktivitetViaHttp(happyBruker, AktivitetDtoTestBuilder.nyAktivitet(AktivitetTypeDTO.EGEN))
+        val endretAktivitet = aktivitet.toBuilder().tittel("endret av annen bruker").status(AktivitetStatus.GJENNOMFORES).build()
+
+        annenBruker
+            .createRequest()
+            .body(JsonUtils.toJson(endretAktivitet))
+            .put("http://localhost:$port/veilarbaktivitet/api/aktivitet/${aktivitet.id}$endepunkt")
+            .then()
+            .assertThat()
+            .statusCode(HttpStatus.FORBIDDEN.value())
+
+        val uendretAktivitet = aktivitetTestService.hentAktivitet(happyBruker, aktivitet.id)
+        assertThat(uendretAktivitet.versjon).isEqualTo(aktivitet.versjon)
     }
 
     @ParameterizedTest

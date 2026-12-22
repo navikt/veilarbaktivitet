@@ -31,6 +31,7 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import no.nav.veilarbaktivitet.config.ownerProviders.OwnerProviderDAO
 import org.mockito.ArgumentCaptor
 import org.mockito.Mock
 import org.mockito.Mockito.*
@@ -54,7 +55,6 @@ class AktivitetOpprettOgOppdaterFlowTest {
     @Mock lateinit var planlagteMoterDAO: PlanlagteMoterDAO
     @Mock lateinit var avtaltMedNavService: AvtaltMedNavService
     @Mock lateinit var metricService: MetricService
-    @Mock lateinit var sistePeriodeService: SistePeriodeService
     @Mock lateinit var oversiktenService: OversiktenService
     @Mock lateinit var authService: IAuthService
     @Mock lateinit var personService: PersonService
@@ -63,6 +63,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
     @Mock lateinit var userInContext: UserInContext
     @Mock lateinit var kvpService: KvpService
     @Mock lateinit var oppfolgingsperiodeService: OppfolgingsperiodeService
+    @Mock lateinit var ownerProviderDAO: OwnerProviderDAO
 
     private lateinit var aktivitetService: AktivitetService
     private lateinit var appService: AktivitetAppService
@@ -82,7 +83,8 @@ class AktivitetOpprettOgOppdaterFlowTest {
         aktivitetService = AktivitetService(aktivitetDAO, avtaltMedNavService, metricService, oversiktenService, planlagteMoterDAO)
         appService = AktivitetAppService(authService, aktivitetService, metricService, personService, bigQueryClient, oversiktenService)
         mapperService = AktivitetDataMapperService(authService, aktorOppslagClient, userInContext, kvpService, oppfolgingsperiodeService)
-        controller = AktivitetsplanController(authService, appService, mapperService, userInContext, kvpService)
+        controller = AktivitetsplanController(authService, appService, mapperService, userInContext, kvpService, ownerProviderDAO)
+        lenient().`when`(ownerProviderDAO.getAktivitetOwner(anyLong())).thenReturn(aktorId)
     }
 
     private fun setupNavBrukerContext() {
