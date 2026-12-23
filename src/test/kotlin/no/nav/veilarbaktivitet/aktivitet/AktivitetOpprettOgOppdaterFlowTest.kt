@@ -51,6 +51,7 @@ import java.util.*
 class AktivitetOpprettOgOppdaterFlowTest {
 
     @Mock lateinit var aktivitetDAO: AktivitetDAO
+    @Mock lateinit var aktivitetTilgangService: AktivitetTilgangService
     @Mock lateinit var ownerProviderDAO: OwnerProviderDAO
     @Mock lateinit var planlagteMoterDAO: PlanlagteMoterDAO
     @Mock lateinit var avtaltMedNavService: AvtaltMedNavService
@@ -68,7 +69,6 @@ class AktivitetOpprettOgOppdaterFlowTest {
     private lateinit var appService: AktivitetAppService
     private lateinit var mapperService: AktivitetDataMapperService
     private lateinit var controller: AktivitetsplanController
-    private lateinit var aktivitetTilgangService: AktivitetTilgangService
 
     private val oppfolgingsperiodeId = UUID.randomUUID()
     private val aktorId = TestData.KJENT_AKTOR_ID
@@ -85,7 +85,7 @@ class AktivitetOpprettOgOppdaterFlowTest {
         mapperService = AktivitetDataMapperService(authService, aktorOppslagClient, userInContext, kvpService, oppfolgingsperiodeService)
         aktivitetTilgangService = AktivitetTilgangService(authService, ownerProviderDAO)
         controller = AktivitetsplanController(authService, appService, mapperService, userInContext, kvpService, aktivitetTilgangService)
-
+        lenient().`when`(ownerProviderDAO.getAktivitetOwner(anyLong())).thenReturn(aktorId)
     }
 
     private fun setupNavBrukerContext() {
