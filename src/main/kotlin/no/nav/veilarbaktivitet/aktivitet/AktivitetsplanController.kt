@@ -34,7 +34,7 @@ class AktivitetsplanController(
     private val aktivitetDataMapperService: AktivitetDataMapperService,
     private val userInContext: UserInContext,
     private val kvpService: KvpService,
-    private val ownerProviderDAO: OwnerProviderDAO,
+    private val aktivitetTilgangService: AktivitetTilgangService,
 ) {
     @Deprecated("Bruk graphql endepunkt")
     @GetMapping
@@ -69,7 +69,7 @@ class AktivitetsplanController(
     @GetMapping("/{id}/versjoner")
     @AuthorizeFnr(auditlogMessage = "hent aktivitet historikk", resourceIdParamName = "id", resourceType = AktivitetResource::class)
     fun hentAktivitetVersjoner(@PathVariable("id") aktivitetId: Long): List<AktivitetDTO> {
-        sjekkSkrivetilgangTilAktivitet(aktivitetId)
+        aktivitetTilgangService.sjekkTilgangTilAktivitet(aktivitetId, TilgangsType.SKRIVE)
         return appService.hentAktivitetVersjoner(aktivitetId)
             .stream()
             .map { a -> AktivitetDTOMapper.mapTilAktivitetDTO(a, authService.erEksternBruker()) }
@@ -95,7 +95,7 @@ class AktivitetsplanController(
     @AuthorizeFnr(auditlogMessage = "oppdater aktivitet", resourceIdParamName = "id", resourceType = AktivitetResource::class)
     fun oppdaterAktivitet(@PathVariable("id") aktivitetId: Long, @RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
         sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDto)
-        sjekkSkrivetilgangTilAktivitet(aktivitetId)
+        aktivitetTilgangService.sjekkTilgangTilAktivitet(aktivitetId, TilgangsType.SKRIVE)
         val erEksternBruker = authService.erEksternBruker()
         val aktivitet = sanitiserInput(aktivitetDto)
         return Optional.of(aktivitet)
@@ -109,7 +109,7 @@ class AktivitetsplanController(
     @AuthorizeFnr(auditlogMessage = "oppdater aktivitet etikett", resourceIdParamName = "id", resourceType = AktivitetResource::class)
     fun oppdaterEtikett(@PathVariable("id") aktivitetId: Long, @RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
         sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDto)
-        sjekkSkrivetilgangTilAktivitet(aktivitetId)
+        aktivitetTilgangService.sjekkTilgangTilAktivitet(aktivitetId, TilgangsType.SKRIVE)
         val erEksternBruker = authService.erEksternBruker()
         val aktivitet = sanitiserInput(aktivitetDto)
         return Optional.of(aktivitet)
@@ -123,7 +123,7 @@ class AktivitetsplanController(
     @AuthorizeFnr(auditlogMessage = "oppdater aktivitet status", resourceIdParamName = "id", resourceType = AktivitetResource::class)
     fun oppdaterStatus(@PathVariable("id") aktivitetId: Long, @RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
         sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDto)
-        sjekkSkrivetilgangTilAktivitet(aktivitetId)
+        aktivitetTilgangService.sjekkTilgangTilAktivitet(aktivitetId, TilgangsType.SKRIVE)
         val erEksternBruker = authService.erEksternBruker()
         val aktivitet = sanitiserInput(aktivitetDto)
         return Optional.of(aktivitet)
@@ -138,7 +138,7 @@ class AktivitetsplanController(
     @OnlyInternBruker
     fun oppdaterReferat(@PathVariable("aktivitetId") aktivitetId: Long, @RequestBody aktivitetDTO: AktivitetDTO): AktivitetDTO {
         sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDTO)
-        sjekkSkrivetilgangTilAktivitet(aktivitetId)
+        aktivitetTilgangService.sjekkTilgangTilAktivitet(aktivitetId, TilgangsType.SKRIVE)
         val aktivitet = sanitiserInput(aktivitetDTO)
         return Optional.of(aktivitet)
             .map { aktivitetDTO -> aktivitetDataMapperService.mapTilOppdaterReferat(aktivitetDTO) }
@@ -172,13 +172,6 @@ class AktivitetsplanController(
         if (aktivitet.id?.toLongOrNull() != aktivitetIdIUrl) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Aktivitet-id i URL er ikke lik aktivitet-id i body")
         }
-    }
-
-    private fun sjekkSkrivetilgangTilAktivitet(aktivitetId: Long) {
-        val eier = ownerProviderDAO.getAktivitetOwner(aktivitetId)
-            ?.takeIf { it.get() != null }
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
-        authService.sjekkTilgangTilPerson(eier.eksternBrukerId(), TilgangsType.SKRIVE)
     }
 
     private fun sjekkKvpTilgangTilPerson() {
