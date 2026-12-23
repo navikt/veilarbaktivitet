@@ -15,6 +15,7 @@ import no.nav.veilarbaktivitet.aktivitet.mappers.AktivitetDTOMapper
 import no.nav.veilarbaktivitet.aktivitet.mappers.AktivitetDataMapperService
 import no.nav.veilarbaktivitet.config.AktivitetResource
 import no.nav.veilarbaktivitet.config.OppfolgingsperiodeResource
+import no.nav.veilarbaktivitet.config.ownerProviders.OwnerProviderDAO
 import no.nav.veilarbaktivitet.kvp.KvpService
 import no.nav.veilarbaktivitet.person.UserInContext
 import org.springframework.http.HttpStatus
@@ -33,6 +34,7 @@ class AktivitetsplanController(
     private val aktivitetDataMapperService: AktivitetDataMapperService,
     private val userInContext: UserInContext,
     private val kvpService: KvpService,
+    private val aktivitetTilgangService: AktivitetTilgangService,
 ) {
     @Deprecated("Bruk graphql endepunkt")
     @GetMapping
@@ -67,6 +69,7 @@ class AktivitetsplanController(
     @GetMapping("/{id}/versjoner")
     @AuthorizeFnr(auditlogMessage = "hent aktivitet historikk", resourceIdParamName = "id", resourceType = AktivitetResource::class)
     fun hentAktivitetVersjoner(@PathVariable("id") aktivitetId: Long): List<AktivitetDTO> {
+        aktivitetTilgangService.sjekkTilgangTilAktivitet(aktivitetId, TilgangsType.SKRIVE)
         return appService.hentAktivitetVersjoner(aktivitetId)
             .stream()
             .map { a -> AktivitetDTOMapper.mapTilAktivitetDTO(a, authService.erEksternBruker()) }
@@ -92,6 +95,7 @@ class AktivitetsplanController(
     @AuthorizeFnr(auditlogMessage = "oppdater aktivitet", resourceIdParamName = "id", resourceType = AktivitetResource::class)
     fun oppdaterAktivitet(@PathVariable("id") aktivitetId: Long, @RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
         sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDto)
+        aktivitetTilgangService.sjekkTilgangTilAktivitet(aktivitetId, TilgangsType.SKRIVE)
         val erEksternBruker = authService.erEksternBruker()
         val aktivitet = sanitiserInput(aktivitetDto)
         return Optional.of(aktivitet)
@@ -105,6 +109,7 @@ class AktivitetsplanController(
     @AuthorizeFnr(auditlogMessage = "oppdater aktivitet etikett", resourceIdParamName = "id", resourceType = AktivitetResource::class)
     fun oppdaterEtikett(@PathVariable("id") aktivitetId: Long, @RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
         sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDto)
+        aktivitetTilgangService.sjekkTilgangTilAktivitet(aktivitetId, TilgangsType.SKRIVE)
         val erEksternBruker = authService.erEksternBruker()
         val aktivitet = sanitiserInput(aktivitetDto)
         return Optional.of(aktivitet)
@@ -118,6 +123,7 @@ class AktivitetsplanController(
     @AuthorizeFnr(auditlogMessage = "oppdater aktivitet status", resourceIdParamName = "id", resourceType = AktivitetResource::class)
     fun oppdaterStatus(@PathVariable("id") aktivitetId: Long, @RequestBody aktivitetDto: AktivitetDTO): AktivitetDTO {
         sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDto)
+        aktivitetTilgangService.sjekkTilgangTilAktivitet(aktivitetId, TilgangsType.SKRIVE)
         val erEksternBruker = authService.erEksternBruker()
         val aktivitet = sanitiserInput(aktivitetDto)
         return Optional.of(aktivitet)
@@ -132,6 +138,7 @@ class AktivitetsplanController(
     @OnlyInternBruker
     fun oppdaterReferat(@PathVariable("aktivitetId") aktivitetId: Long, @RequestBody aktivitetDTO: AktivitetDTO): AktivitetDTO {
         sjekkAtIdIUrlErLikIdIBody(aktivitetId, aktivitetDTO)
+        aktivitetTilgangService.sjekkTilgangTilAktivitet(aktivitetId, TilgangsType.SKRIVE)
         val aktivitet = sanitiserInput(aktivitetDTO)
         return Optional.of(aktivitet)
             .map { aktivitetDTO -> aktivitetDataMapperService.mapTilOppdaterReferat(aktivitetDTO) }

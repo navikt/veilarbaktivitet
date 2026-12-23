@@ -5,6 +5,7 @@ import no.nav.poao.dab.spring_a2_annotations.auth.AuthorizeFnr;
 import no.nav.poao.dab.spring_auth.IAuthService;
 import no.nav.poao.dab.spring_auth.TilgangsType;
 import no.nav.veilarbaktivitet.aktivitet.AktivitetAppService;
+import no.nav.veilarbaktivitet.aktivitet.AktivitetTilgangService;
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetData;
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetTypeData;
 import no.nav.veilarbaktivitet.aktivitet.dto.AktivitetDTO;
@@ -26,12 +27,15 @@ public class StillingFraNavController {
     private final IAuthService authService;
     private final AktivitetAppService aktivitetAppService;
     private final DelingAvCvService service;
+    private final AktivitetTilgangService aktivitetTilgangService;
 
     @PutMapping("/kanDeleCV")
     @AuthorizeFnr(auditlogMessage = "oppdater kan dele CV", resourceIdParamName = "aktivitetId", resourceType = AktivitetResource.class)
     public AktivitetDTO oppdaterKanCvDeles(@RequestParam String aktivitetId, @RequestBody DelingAvCvDTO delingAvCvDTO) {
         boolean erEksternBruker = authService.erEksternBruker();
-        var aktivitet = aktivitetAppService.hentAktivitet(Long.parseLong(aktivitetId));
+        long parsedAktivitetId = Long.parseLong(aktivitetId);
+        aktivitetTilgangService.sjekkTilgangTilAktivitet(parsedAktivitetId, TilgangsType.SKRIVE);
+        var aktivitet = aktivitetAppService.hentAktivitet(parsedAktivitetId);
         if (aktivitet.getAktivitetType() != AktivitetTypeData.STILLING_FRA_NAV) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kan bare dele cv på aktiviteter med type %s".formatted(AktivitetTypeData.STILLING_FRA_NAV));
         }
@@ -55,8 +59,9 @@ public class StillingFraNavController {
     @AuthorizeFnr(auditlogMessage = "oppdater soknadStatus", resourceIdParamName = "aktivitetId", resourceType = AktivitetResource.class)
     public AktivitetDTO oppdaterSoknadstatus(@RequestParam String aktivitetId, @RequestBody SoknadsstatusDTO soknadsstatusDTO) {
         boolean erEksternBruker = authService.erEksternBruker();
-        var aktivitet = aktivitetAppService.hentAktivitet(Long.parseLong(aktivitetId));
-        authService.sjekkTilgangTilPerson(aktivitet.getAktorId().eksternBrukerId(), TilgangsType.LESE); // TODO SKRIVE
+        long parsedAktivitetId = Long.parseLong(aktivitetId);
+        aktivitetTilgangService.sjekkTilgangTilAktivitet(parsedAktivitetId, TilgangsType.SKRIVE);
+        var aktivitet = aktivitetAppService.hentAktivitet(parsedAktivitetId);
         kanEndreAktivitetSoknadsstatusGuard(aktivitet, soknadsstatusDTO.getAktivitetVersjon());
         return Optional.of(aktivitet)
                 .map(a -> service.oppdaterSoknadsstatus(a, soknadsstatusDTO.getSoknadsstatus(), Person.of(authService.getLoggedInnUser())))

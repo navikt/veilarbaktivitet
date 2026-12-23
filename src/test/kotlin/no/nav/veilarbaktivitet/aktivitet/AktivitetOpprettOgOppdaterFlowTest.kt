@@ -16,7 +16,6 @@ import no.nav.veilarbaktivitet.mock.TestData
 import no.nav.veilarbaktivitet.mock.TestData.KJENT_AKTOR_ID
 import no.nav.veilarbaktivitet.oppfolging.periode.Oppfolgingsperiode
 import no.nav.veilarbaktivitet.oppfolging.periode.OppfolgingsperiodeService
-import no.nav.veilarbaktivitet.oppfolging.periode.SistePeriodeService
 import no.nav.veilarbaktivitet.oversikten.OversiktenService
 import no.nav.veilarbaktivitet.person.Innsender
 import no.nav.veilarbaktivitet.person.Person
@@ -31,6 +30,7 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import no.nav.veilarbaktivitet.config.ownerProviders.OwnerProviderDAO
 import org.mockito.ArgumentCaptor
 import org.mockito.Mock
 import org.mockito.Mockito.*
@@ -51,10 +51,11 @@ import java.util.*
 class AktivitetOpprettOgOppdaterFlowTest {
 
     @Mock lateinit var aktivitetDAO: AktivitetDAO
+    @Mock lateinit var aktivitetTilgangService: AktivitetTilgangService
+    @Mock lateinit var ownerProviderDAO: OwnerProviderDAO
     @Mock lateinit var planlagteMoterDAO: PlanlagteMoterDAO
     @Mock lateinit var avtaltMedNavService: AvtaltMedNavService
     @Mock lateinit var metricService: MetricService
-    @Mock lateinit var sistePeriodeService: SistePeriodeService
     @Mock lateinit var oversiktenService: OversiktenService
     @Mock lateinit var authService: IAuthService
     @Mock lateinit var personService: PersonService
@@ -82,7 +83,9 @@ class AktivitetOpprettOgOppdaterFlowTest {
         aktivitetService = AktivitetService(aktivitetDAO, avtaltMedNavService, metricService, oversiktenService, planlagteMoterDAO)
         appService = AktivitetAppService(authService, aktivitetService, metricService, personService, bigQueryClient, oversiktenService)
         mapperService = AktivitetDataMapperService(authService, aktorOppslagClient, userInContext, kvpService, oppfolgingsperiodeService)
-        controller = AktivitetsplanController(authService, appService, mapperService, userInContext, kvpService)
+        aktivitetTilgangService = AktivitetTilgangService(authService, ownerProviderDAO)
+        controller = AktivitetsplanController(authService, appService, mapperService, userInContext, kvpService, aktivitetTilgangService)
+        lenient().`when`(ownerProviderDAO.getAktivitetOwner(anyLong())).thenReturn(aktorId)
     }
 
     private fun setupNavBrukerContext() {
