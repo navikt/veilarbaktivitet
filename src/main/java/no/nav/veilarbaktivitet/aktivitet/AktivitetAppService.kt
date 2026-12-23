@@ -19,12 +19,14 @@ import no.nav.veilarbaktivitet.aktivitet.feil.EndringAvFerdigAktivitetException
 import no.nav.veilarbaktivitet.aktivitet.feil.EndringAvHistoriskAktivitetException
 import no.nav.veilarbaktivitet.eventsLogger.BigQueryClient
 import no.nav.veilarbaktivitet.eventsLogger.EventType
+import no.nav.veilarbaktivitet.internapi.api.NotFoundException
 import no.nav.veilarbaktivitet.oversikten.OversiktenService
 import no.nav.veilarbaktivitet.person.Person
 import no.nav.veilarbaktivitet.person.PersonService
 import org.jetbrains.annotations.TestOnly
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import org.springframework.dao.EmptyResultDataAccessException
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -57,7 +59,13 @@ class AktivitetAppService(
     }
 
     fun hentAktivitet(id: Long): AktivitetData {
-        val aktivitetData = aktivitetService.hentAktivitetMedForhaandsorientering(id)
+        val aktivitetData = try {
+            aktivitetService.hentAktivitetMedForhaandsorientering(id)
+
+        } catch(e: EmptyResultDataAccessException) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        }
+
         settLestAvBrukerHvisUlest(aktivitetData)
         return aktivitetData
     }

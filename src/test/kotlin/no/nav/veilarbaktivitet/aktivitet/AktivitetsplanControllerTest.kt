@@ -46,6 +46,25 @@ internal class AktivitetsplanControllerTest: SpringBootTestBase() {
     }
 
     @Test
+    fun `bruker skal få 404 når aktivitet ikke finnes`() {
+        val bruker = navMockService.createBruker()
+        val aktivitetSomFinnes = aktivitetTestService.opprettAktivitetViaHttp(
+            bruker, AktivitetDtoTestBuilder.nyAktivitet(
+                AktivitetTypeDTO.EGEN
+            ).setOppfolgingsperiodeId(bruker.oppfolgingsperiodeId)
+        )
+
+        val aktivitetSomIkkeFinnes = aktivitetSomFinnes.id + 1
+
+        val request = bruker.createRequest()
+            .get("http://localhost:$port/veilarbaktivitet/api/aktivitet/$aktivitetSomIkkeFinnes")
+
+        request.then()
+            .assertThat()
+            .statusCode(HttpStatus.NOT_FOUND.value())
+    }
+
+    @Test
     fun bruker_skal_ikke_kunne_oprette_aktivitet_på_annen_bruker() {
         val happyBruker = navMockService.createBruker()
         val evilUser = navMockService.createBruker()
