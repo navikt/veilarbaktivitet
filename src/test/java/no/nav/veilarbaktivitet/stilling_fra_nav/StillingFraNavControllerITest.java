@@ -1,6 +1,7 @@
 package no.nav.veilarbaktivitet.stilling_fra_nav;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
+import io.restassured.response.Response;
 import lombok.SneakyThrows;
 import no.nav.veilarbaktivitet.SpringBootTestBase;
 import no.nav.veilarbaktivitet.aktivitet.domain.AktivitetStatus;
@@ -21,7 +22,6 @@ import no.nav.veilarbaktivitet.util.AktivitetTestService;
 import no.nav.veilarbaktivitet.util.DateUtils;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.assertj.core.api.Assertions;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +41,7 @@ import java.util.stream.Collectors;
 
 import static no.nav.veilarbaktivitet.testutils.AktivitetAssertUtils.assertOppdatertAktivitet;
 import static no.nav.veilarbaktivitet.util.KafkaTestService.DEFAULT_WAIT_TIMEOUT_DURATION;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.kafka.test.utils.KafkaTestUtils.getSingleRecord;
@@ -169,7 +170,7 @@ class StillingFraNavControllerITest extends SpringBootTestBase {
 
         List<AktivitetTransaksjonsType> transaksjoner = aktivitetDTOS.stream().map(AktivitetDTO::getTransaksjonsType).collect(Collectors.toList());
 
-        Assertions.assertThat(transaksjoner).containsOnly(AktivitetTransaksjonsType.OPPRETTET, AktivitetTransaksjonsType.DEL_CV_SVART, AktivitetTransaksjonsType.STATUS_ENDRET);
+        assertThat(transaksjoner).containsOnly(AktivitetTransaksjonsType.OPPRETTET, AktivitetTransaksjonsType.DEL_CV_SVART, AktivitetTransaksjonsType.STATUS_ENDRET);
     }
 
     @Test
@@ -311,5 +312,66 @@ class StillingFraNavControllerITest extends SpringBootTestBase {
         expectedAktivitet.setStillingFraNavData(stillingFraNavData);
 
         assertOppdatertAktivitet(expectedAktivitet, actualAktivitet);
+    }
+
+    @Test
+    void oppdaterCvKanDeles_annen_bruker_skal_ikke_kunne_svare_pa_deling_av_cv() {
+        MockBruker happyBruker = navMockService.createHappyBruker();
+        MockBruker evilBruker = navMockService.createBruker(BrukerOptions.happyBruker());
+
+        AktivitetDTO aktivitetDTO = aktivitetTestService.opprettStillingFraNav(happyBruker);
+        DelingAvCvDTO delingAvCvDTO = DelingAvCvDTO.builder()
+                .aktivitetVersjon(Long.parseLong(aktivitetDTO.getVersjon()))
+                .avtaltDato(AVTALT_DATO)
+                .kanDeles(false)
+                .build();
+
+        Response result = evilBruker
+                .createRequest()
+                .and()
+                .param("aktivitetId", aktivitetDTO.getId())
+                .body(delingAvCvDTO)
+                .when()
+                .put("http://localhost:" + port + "/veilarbaktivitet/api/stillingFraNav/kanDeleCV");
+
+        result
+                .then()
+                .assertThat().statusCode(HttpStatus.FORBIDDEN.value());
+
+        AktivitetDTO etterOppdatering = aktivitetTestService.hentAktivitet(happyBruker, aktivitetDTO.getId());
+        assertEquals(
+                aktivitetDTO.getVersjon(),
+                etterOppdatering.getVersjon()
+        );
+        assertThat(etterOppdatering.getStillingFraNavData().getCvKanDelesData()).isNull();
+    }
+
+    @Test
+    void oppdaterSoknadStatus_annen_bruker_skal_ikke_kunne_oppdatere_andres_soknadStatus() {
+        MockBruker happyBruker = navMockService.createHappyBruker();
+        MockBruker evilBruker = navMockService.createBruker(BrukerOptions.happyBruker());
+        AktivitetDTO aktivitetDTO = aktivitetTestService.opprettStillingFraNav(happyBruker);
+        SoknadsstatusDTO endretSoknadStatus = SoknadsstatusDTO.builder()
+                .soknadsstatus(Soknadsstatus.CV_DELT)
+                .build();
+
+        Response result = evilBruker
+                .createRequest()
+                .and()
+                .param("aktivitetId", aktivitetDTO.getId())
+                .body(endretSoknadStatus)
+                .when()
+                .put("http://localhost:" + port + "/veilarbaktivitet/api/stillingFraNav/soknadStatus");
+
+        result
+                .then()
+                .assertThat().statusCode(HttpStatus.FORBIDDEN.value());
+
+        AktivitetDTO etterOppdatering = aktivitetTestService.hentAktivitet(happyBruker, aktivitetDTO.getId());
+        assertEquals(
+                aktivitetDTO.getVersjon(),
+                etterOppdatering.getVersjon()
+        );
+        assertThat(etterOppdatering.getStillingFraNavData().getSoknadsstatus()).isNull();
     }
 }
